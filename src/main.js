@@ -17,10 +17,12 @@ const toggleList = () => {
   animateDisclosure(group, opening);
 };
 toggle.onclick = toggleList;
-box.querySelector('.listhead').addEventListener('click', event => {
-  if (event.target.closest('button, .listname')) return;
+const header = box.querySelector('.listhead');
+box.addEventListener('click', event => {
+  if (event.target.closest('button, .listname, .list-content')) return;
+  if (!header.contains(event.target) && (event.target !== box || event.clientY >= header.getBoundingClientRect().bottom)) return;
   const selection = window.getSelection();
-  if (selection && !selection.isCollapsed && box.contains(selection.anchorNode)) return;
+  if (selection && !selection.isCollapsed && selection.containsNode(event.target, true) && event.target !== box) return;
   toggleList();
 });
 list.items.forEach(n=>draw(n,tree,0,list));if (!tree.querySelector('.row')) {
