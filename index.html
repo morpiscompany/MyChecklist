@@ -16,17 +16,6 @@
 }
 .iconbtn:focus-visible{outline:2px solid #548fec;outline-offset:2px}
 
-/* Nested corners use the distance from the card's outer edge. */
-.list{--card-radius:18px;--card-border:1px;border-radius:var(--card-radius);border-width:var(--card-border)}
-.listhead{--button-inset:18px;padding-right:var(--button-inset)}
-.listhead .iconbtn{
-  --button-radius:12px;
-  --edge-distance:calc(var(--card-border) + var(--button-inset));
-  --concentric-radius:max(calc(var(--card-radius) - var(--edge-distance)),calc(var(--card-radius) / 2));
-  --radius-blend:clamp(0,calc((var(--edge-distance) - var(--card-radius) / 2) / (var(--card-radius) * 1.5)),1);
-  border-radius:calc(var(--concentric-radius) + (var(--button-radius) - var(--concentric-radius)) * var(--radius-blend));
-}
-@media(max-width:600px){.listhead{--button-inset:15px;padding-right:var(--button-inset)}}
 #listModal:not([hidden]){-webkit-backdrop-filter:blur(5px);backdrop-filter:blur(5px)}
 .list-heading{display:flex;align-items:center;gap:8px;min-width:0}
 .list-heading>div{min-width:0;overflow-wrap:anywhere}
