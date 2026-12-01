@@ -72,7 +72,7 @@ function draw(n,parent,depth,list){const wrap=document.createElement('div');wrap
   n.done=!n.done;
   render();
   if(n.done) document.querySelector('[data-item-id="' + CSS.escape(n.id) + '"] > .row')?.classList.add('just-completed');
-};row.querySelector('.rowmenu').onclick=e=>{e.stopPropagation();menu(n,list,e.currentTarget)};wrap.append(row)}if(n.children.length){const group=document.createElement('div');group.className='children-group'+(collapsed.has(n.id)?' collapsed':'');group.inert=collapsed.has(n.id);n.children.forEach(c=>draw(c,group,depth+1,list));wrap.append(group)}parent.append(wrap)}
+};row.querySelector('.rowmenu').onclick=e=>{e.stopPropagation();menu(n,list,e.currentTarget)};bindItemLongPress(row,()=>menu(n,list,row.querySelector('.rowmenu')));wrap.append(row)}if(n.children.length){const group=document.createElement('div');group.className='children-group'+(collapsed.has(n.id)?' collapsed':'');group.inert=collapsed.has(n.id);n.children.forEach(c=>draw(c,group,depth+1,list));wrap.append(group)}parent.append(wrap)}
 const deleteDialog = document.querySelector('#deleteItemDialog');
 const undoNotice = document.querySelector('#deleteUndo');
 let undoTimer;
@@ -150,6 +150,66 @@ function animateNewItem(item) {
      { height: height + 'px', opacity: 1, overflow: 'hidden' }],
     { duration: 220, easing: 'cubic-bezier(.25,1,.5,1)' }
   );
+}
+
+function bindItemLongPress(row, openMenu) {
+  let gesture;
+  let opened = false;
+  let clearClick;
+
+  row.addEventListener('pointerdown', event => {
+    if (!event.isPrimary || event.button !== 0) return;
+    gesture?.cancel();
+    clearTimeout(clearClick);
+    opened = false;
+    if (event.target.closest('button')) return;
+
+    const { pointerId, clientX, clientY } = event;
+    const listeners = new AbortController();
+    const options = { signal: listeners.signal };
+    const cancel = () => {
+      clearTimeout(timer);
+      listeners.abort();
+      gesture = undefined;
+    };
+    const timer = setTimeout(() => {
+      if (!row.isConnected) {
+        cancel();
+        return;
+      }
+      opened = true;
+      openMenu();
+    }, 500);
+    gesture = { cancel };
+
+    window.addEventListener('pointermove', move => {
+      if (!opened && move.pointerId === pointerId &&
+          Math.hypot(move.clientX - clientX, move.clientY - clientY) > 8) cancel();
+    }, options);
+    const finish = release => {
+      if (release.pointerId !== pointerId) return;
+      cancel();
+      if (opened) clearClick = setTimeout(() => { opened = false; }, 450);
+    };
+    window.addEventListener('pointerup', finish, options);
+    window.addEventListener('pointercancel', finish, options);
+    window.addEventListener('scroll', cancel, { ...options, capture: true });
+    window.addEventListener('blur', cancel, options);
+  });
+
+  row.addEventListener('dragstart', event => {
+    gesture?.cancel();
+    if (opened) event.preventDefault();
+  }, true);
+  row.addEventListener('contextmenu', event => {
+    if (gesture || opened) event.preventDefault();
+  });
+  row.addEventListener('click', event => {
+    if (!opened || event.detail === 0) return;
+    opened = false;
+    event.preventDefault();
+    event.stopImmediatePropagation();
+  }, true);
 }
 
 function menu(n,list,anchor){document.querySelector('.context-menu')?.remove();const m=document.createElement('div');m.className='context-menu';m.innerHTML='<button data-action="edit">Editar</button><button data-action="sub">Adicionar Subitem</button><button data-action="dup">Duplicar</button><button data-action="del" class="danger">Excluir</button>';document.body.append(m);const r=anchor.getBoundingClientRect();m.style.left=Math.max(8,r.right-180)+'px';m.style.top=(r.bottom+6)+'px';m.onclick=e=>{const act=e.target.dataset.action;if(!act)return;if(act==='edit'){
