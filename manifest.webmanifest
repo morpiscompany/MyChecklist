@@ -7,13 +7,13 @@
   "background_color": "#f7f8fa",
   "icons": [
     {
-      "src": "./assets/icons/checklist-flat-192.png",
+      "src": "./assets/icons/checklist-192.png?v=original",
       "sizes": "192x192",
       "type": "image/png",
       "purpose": "any"
     },
     {
-      "src": "./assets/icons/checklist-flat-512.png",
+      "src": "./assets/icons/checklist-512.png?v=original",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "any"
