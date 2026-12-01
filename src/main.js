@@ -20,7 +20,9 @@ toggle.onclick = toggleList;
 const header = box.querySelector('.listhead');
 box.addEventListener('click', event => {
   if (event.target.closest('button, .listname, .list-content')) return;
-  if (!header.contains(event.target) && (event.target !== box || event.clientY >= header.getBoundingClientRect().bottom)) return;
+  const onCardBorder = event.target === box;
+  const listIsCollapsed = toggle.getAttribute('aria-expanded') === 'false';
+  if (!header.contains(event.target) && !(onCardBorder && (listIsCollapsed || event.clientY < header.getBoundingClientRect().bottom))) return;
   const selection = window.getSelection();
   if (selection && !selection.isCollapsed && selection.containsNode(event.target, true) && event.target !== box) return;
   toggleList();
