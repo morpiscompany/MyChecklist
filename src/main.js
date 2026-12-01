@@ -1,0 +1,240 @@
+function uid(){return crypto.randomUUID?crypto.randomUUID():Date.now().toString(36)+Math.random().toString(36).slice(2)}
+const KEY='my-checklist-v1';let state=JSON.parse(localStorage.getItem(KEY)||'null')||{lists:[{id:uid(),name:'Minha primeira lista',recurrence:'Permanente',items:[{id:uid(),title:'Toque em ⋯ para editar',done:false,children:[]}]}]};let filter='all',query='';const collapsed=new Set();
+const save=()=>localStorage.setItem(KEY,JSON.stringify(state));
+const find=(id,nodes=state.lists.flatMap(l=>l.items))=>{for(const n of nodes){if(n.id===id)return n;const x=find(id,n.children);if(x)return x}};const parentOf=(id,nodes)=>{for(const n of nodes){if(n.children.some(c=>c.id===id))return n;const p=parentOf(id,n.children);if(p)return p}};const remove=(id,nodes)=>{const i=nodes.findIndex(n=>n.id===id);if(i>=0){nodes.splice(i,1);return true}return nodes.some(n=>remove(id,n.children))};
+function visible(n){return (!query||n.title.toLowerCase().includes(query.toLowerCase()))&&(filter==='all'||filter==='done'&&n.done||filter==='open'&&!n.done)}function render(){const el=document.querySelector('#lists');el.innerHTML='';state.lists.forEach(list=>{const total=count(list.items),done=count(list.items,true),box=document.createElement('article');box.className='list';box.innerHTML=`<div class="listhead"><div class="list-heading"><button type="button" class="twisty list-toggle"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></button><div><div class="listname">${esc(list.name)}</div><div class="meta">${done} de ${total} concluídos · ${list.recurrence}</div><div class="progress"><i style="width:${total?done/total*100:0}%"></i></div></div></div><button class="iconbtn" data-list="${list.id}" aria-label="Adicionar afazer"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button></div><div class="children-group list-content"><div class="tree"></div></div>`;const tree=box.querySelector('.tree');const group=box.querySelector('.list-content');const toggle=box.querySelector('.list-toggle');
+const updateListToggle = opening => {
+  toggle.setAttribute('aria-expanded', String(opening));
+  toggle.setAttribute('aria-label', (opening ? 'Recolher lista: ' : 'Expandir lista: ') + list.name);
+};
+updateListToggle(!collapsedLists.has(list.id));
+group.classList.toggle('collapsed', collapsedLists.has(list.id));
+group.inert = collapsedLists.has(list.id);
+const toggleList = () => {
+  const opening = collapsedLists.has(list.id);
+  collapsedLists[opening ? 'delete' : 'add'](list.id);
+  updateListToggle(opening);
+  animateDisclosure(group, opening);
+};
+toggle.onclick = toggleList;
+box.addEventListener('click', event => {
+  if (event.target.closest('button, .listname')) return;
+  const selection = window.getSelection();
+  if (selection && !selection.isCollapsed && box.contains(selection.anchorNode)) return;
+  toggleList();
+});
+list.items.forEach(n=>draw(n,tree,0,list));if (!tree.querySelector('.row')) {
+  const message = document.createElement('div');
+  message.className = 'empty';
+  if (!total) message.textContent = 'Esta lista ainda está vazia. Toque em + para adicionar o primeiro item.';
+  else if (query.trim()) message.textContent = 'Nenhum item encontrado para esta busca.';
+  else if (filter === 'done') message.textContent = 'Nenhum item concluído ainda.';
+  else if (filter === 'open') message.textContent = 'Nenhum item pendente.';
+  tree.append(message);
+};el.append(box)});save()}
+const collapsedLists = new Set();
+const treeHeightAnimations = new WeakMap();
+
+function toggleTreeNode(n, row) {
+  const group = row.parentElement.querySelector(':scope > .children-group');
+  if (!group) return;
+
+  const opening = collapsed.has(n.id);
+  collapsed[opening ? 'delete' : 'add'](n.id);
+  row.classList.toggle('expanded', opening);
+  animateDisclosure(group, opening);
+}
+
+function animateDisclosure(group, opening) {
+  const startHeight = group.getBoundingClientRect().height;
+  treeHeightAnimations.get(group)?.cancel();
+  treeHeightAnimations.delete(group);
+  group.classList.toggle('collapsed', !opening);
+  group.inert = !opening;
+
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+
+  const endHeight = opening ? group.getBoundingClientRect().height : 0;
+  const animation = group.animate(
+    [{ height: startHeight + 'px' }, { height: endHeight + 'px' }],
+    { duration: 350, easing: 'cubic-bezier(.25,1,.5,1)' }
+  );
+  treeHeightAnimations.set(group, animation);
+  animation.onfinish = () => {
+    if (treeHeightAnimations.get(group) === animation) {
+      treeHeightAnimations.delete(group);
+    }
+  };
+}
+function draw(n,parent,depth,list){const wrap=document.createElement('div');wrap.className='node-wrap';wrap.dataset.itemId=n.id;if(visible(n)){const row=document.createElement('div');row.className='row'+(n.children.length&&!collapsed.has(n.id)?' expanded':'');row.draggable=true;row.innerHTML=`<span class="indent" style="--indent:${depth*22}px"></span><button class="twisty" aria-label="Expandir ou recolher">${n.children.length?'<svg viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"/></svg>':''}</button><button class="check ${n.done?'done':''}"></button><span class="label ${n.done?'done':''}">${esc(n.title)}</span><button class="rowmenu">⋯</button>`;row.querySelector('.twisty').onclick=e=>{e.stopPropagation();toggleTreeNode(n,row)};row.querySelector('.check').onclick=()=>{n.done=!n.done;render()};row.querySelector('.rowmenu').onclick=e=>{e.stopPropagation();menu(n,list,e.currentTarget)};wrap.append(row)}if(n.children.length){const group=document.createElement('div');group.className='children-group'+(collapsed.has(n.id)?' collapsed':'');group.inert=collapsed.has(n.id);n.children.forEach(c=>draw(c,group,depth+1,list));wrap.append(group)}parent.append(wrap)}
+const deleteDialog = document.querySelector('#deleteItemDialog');
+const undoNotice = document.querySelector('#deleteUndo');
+let undoTimer;
+
+function offerDeleteUndo(list, parent, index, item) {
+  const undo = undoNotice.querySelector('button');
+  clearTimeout(undoTimer);
+  undoNotice.hidden = false;
+  undo.onclick = () => {
+    if (!state.lists.includes(list) || (parent && find(parent.id, list.items) !== parent)) {
+      undoNotice.querySelector('span').textContent = 'Não foi possível restaurar o item.';
+      undo.hidden = true;
+      return;
+    }
+    const siblings = parent ? parent.children : list.items;
+    siblings.splice(index, 0, item);
+    clearTimeout(undoTimer);
+    undoNotice.hidden = true;
+    render();
+  };
+  undo.hidden = false;
+  undoNotice.querySelector('span').textContent = 'Item excluído.';
+  undoTimer = setTimeout(() => { undoNotice.hidden = true; }, 8000);
+}
+
+async function deleteItem(item, list, anchor) {
+  if (item.children.length) {
+    const descendants = count(item.children);
+    const label = descendants === 1 ? '1 subitem' : descendants + ' subitens';
+    deleteDialog.querySelector('p').textContent = 'Excluir este item e seus ' + label + '?';
+    deleteDialog.returnValue = '';
+    deleteDialog.showModal();
+    await new Promise(resolve => deleteDialog.addEventListener('close', resolve, { once: true }));
+    if (deleteDialog.returnValue !== 'delete') {
+      anchor.focus();
+      return;
+    }
+  }
+
+  const parent = parentOf(item.id, list.items);
+  const siblings = parent ? parent.children : list.items;
+  const index = siblings.indexOf(item);
+  if (index < 0) return;
+  const branch = anchor.closest('.node-wrap');
+  siblings.splice(index, 1);
+  save();
+
+  if (branch.isConnected && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    branch.inert = true;
+    branch.style.overflow = 'hidden';
+    const exitAnimation = branch.animate(
+      [{ height: branch.getBoundingClientRect().height + 'px', opacity: 1 },
+       { height: '0px', opacity: 0 }],
+      { duration: 200, easing: 'cubic-bezier(.25,1,.5,1)', fill: 'forwards' }
+    );
+    await exitAnimation.finished;
+  }
+  if (branch.isConnected) render();
+  offerDeleteUndo(list, parent, index, item);
+}
+
+function addItem(siblings, title) {
+  const item = { id: uid(), title, done: false, children: [] };
+  siblings.push(item);
+  return item;
+}
+
+function animateNewItem(item) {
+  if (!item || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const branch = document.querySelector(`[data-item-id="${CSS.escape(item.id)}"]`);
+  const height = branch?.getBoundingClientRect().height;
+  if (!height) return;
+  branch.animate(
+    [{ height: '0px', opacity: 0, overflow: 'hidden' },
+     { height: height + 'px', opacity: 1, overflow: 'hidden' }],
+    { duration: 220, easing: 'cubic-bezier(.25,1,.5,1)' }
+  );
+}
+
+function menu(n,list,anchor){document.querySelector('.context-menu')?.remove();const m=document.createElement('div');m.className='context-menu';m.innerHTML='<button data-action="edit">Editar</button><button data-action="sub">Adicionar Subitem</button><button data-action="dup">Duplicar</button><button data-action="del" class="danger">Excluir</button>';document.body.append(m);const r=anchor.getBoundingClientRect();m.style.left=Math.max(8,r.right-180)+'px';m.style.top=(r.bottom+6)+'px';m.onclick=e=>{const act=e.target.dataset.action;if(!act)return;if(act==='edit'){const x=prompt('Nome',n.title);if(x)n.title=x.trim().replace(/^\p{L}/u,c=>c.toLocaleUpperCase())}else if(act==='sub'){m.remove();requestItemName(list,n);return}else if(act==='dup'){list.items.push({...structuredClone(n),id:uid()})}else if(act==='del'){m.remove();deleteItem(n,list,anchor);return}m.remove();render()};setTimeout(()=>{const close=e=>{if(!m.contains(e.target)){m.remove();document.removeEventListener('click',close)}};document.addEventListener('click',close);document.addEventListener('keydown',e=>{if(e.key==='Escape')m.remove()},{once:true})},0)}
+const modal = document.querySelector('#listModal');
+const nameInput = document.querySelector('#listName');
+const confirmName = document.querySelector('#confirmList');
+let acceptName;
+
+function openNameDialog({ label, heading, button, example, value = '', accept }) {
+  acceptName = accept;
+  modal.querySelector('.modal-kicker').textContent = label;
+  modal.querySelector('h2').textContent = heading;
+  confirmName.textContent = button;
+  nameInput.placeholder = example;
+  nameInput.value = value;
+  modal.hidden = false;
+  nameInput.focus();
+  nameInput.select();
+}
+
+function closeNameDialog() {
+  modal.hidden = true;
+  acceptName = undefined;
+}
+
+function requestItemName(list, parent) {
+  openNameDialog({
+    label: parent ? 'Novo subitem' : 'Novo item',
+    heading: parent ? 'Como você quer chamar este subitem?' : 'Como você quer chamar este item?',
+    button: parent ? 'Criar subitem' : 'Criar item',
+    example: parent ? 'Ex.: Cabo USB-C' : 'Ex.: Comprar frutas',
+    accept(name) {
+      const item = addItem(parent ? parent.children : list.items, name);
+      render();
+      if (parent && collapsed.has(parent.id)) {
+        const row = document.querySelector('[data-item-id="' + CSS.escape(parent.id) + '"] > .row');
+        if (row) toggleTreeNode(parent, row);
+      } else if (collapsedLists.has(list.id)) {
+        document.querySelector('[data-list="' + CSS.escape(list.id) + '"]').closest('.list').querySelector('.list-toggle').click();
+      } else {
+        animateNewItem(item);
+      }
+    },
+  });
+}
+
+document.querySelector('#addList').onclick = () => openNameDialog({
+  label: 'Nova lista',
+  heading: 'Como você quer chamar esta lista?',
+  button: 'Criar lista',
+  example: 'Ex.: Compras da semana',
+  accept(name) {
+    state.lists.push({ id: uid(), name, recurrence: 'Permanente', items: [] });
+    render();
+  },
+});
+document.querySelector('#lists').addEventListener('click', event => {
+  const title = event.target.closest('.listname');
+  if (!title) return;
+  const id = title.closest('.list').querySelector('[data-list]').dataset.list;
+  const list = state.lists.find(entry => entry.id === id);
+  if (!list) return;
+  openNameDialog({
+    label: 'Editar lista',
+    heading: 'Alterar nome da lista',
+    button: 'Salvar',
+    example: 'Ex.: Compras da semana',
+    value: list.name,
+    accept(name) {
+      list.name = name;
+      render();
+    },
+  });
+});
+modal.addEventListener('click', event => {
+  if (event.target === modal) closeNameDialog();
+});
+document.querySelector('#cancelList').onclick = closeNameDialog;
+confirmName.onclick = () => {
+  const name = nameInput.value.trim().replace(/^\p{L}/u, letter => letter.toLocaleUpperCase('pt-BR'));
+  if (!name) {
+    nameInput.focus();
+    return;
+  }
+  const accept = acceptName;
+  closeNameDialog();
+  accept?.(name);
+};
+modal.addEventListener('keydown', event => {
+  if (event.isComposing) return;
+  if (event.key === 'Escape') closeNameDialog();
+  if (event.key === 'Enter' && event.target === nameInput) confirmName.click();
+});
+document.querySelector('#theme').onclick=()=>{document.body.classList.toggle('dark');localStorage.setItem('my-checklist-theme',document.body.classList.contains('dark')?'dark':'light');document.querySelector('#theme').innerHTML='';document.querySelector('#theme').innerHTML=document.body.classList.contains('dark')?'<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M4.93 4.93l1.41 1.41m11.32 11.32 1.41 1.41M2 12h2m16 0h2M4.93 19.07l1.41-1.41m11.32-11.32 1.41-1.41"/></svg>':'<svg viewBox="0 0 24 24"><path d="M21 12.8A8.5 8.5 0 1 1 11.2 3 6.7 6.7 0 0 0 21 12.8z"/></svg>'};if(localStorage.getItem('my-checklist-theme')==='dark')document.body.classList.add('dark');document.querySelector('#lists').addEventListener('click',e=>{const b=e.target.closest('[data-list]');if(!b)return;const list=state.lists.find(x=>x.id===b.dataset.list);if(list)requestItemName(list)});document.querySelector('#search').oninput=e=>{query=e.target.value;render()};document.querySelectorAll('.filter').forEach(b=>b.onclick=()=>{filter=b.dataset.filter;document.querySelectorAll('.filter').forEach(x=>{x.classList.toggle('active',x===b);x.setAttribute('aria-pressed',String(x===b))});render()});document.querySelector('#backup').onclick=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(state)],{type:'application/json'}));a.download='my-checklist-backup.json';a.click()};document.querySelector('#restore').onclick=()=>document.querySelector('#file').click();document.querySelector('#file').onchange=e=>{const r=new FileReader();r.onload=()=>{state=JSON.parse(r.result);render()};r.readAsText(e.target.files[0])};function count(ns,done=false){return ns.reduce((a,n)=>a+(done?+n.done:1)+count(n.children,done),0)}function esc(s){return s.replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}render();
