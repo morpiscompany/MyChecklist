@@ -17,7 +17,7 @@ const toggleList = () => {
   animateDisclosure(group, opening);
 };
 toggle.onclick = toggleList;
-box.addEventListener('click', event => {
+box.querySelector('.listhead').addEventListener('click', event => {
   if (event.target.closest('button, .listname')) return;
   const selection = window.getSelection();
   if (selection && !selection.isCollapsed && box.contains(selection.anchorNode)) return;
