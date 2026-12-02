@@ -153,6 +153,31 @@ function animateNewItem(item) {
   );
 }
 
+let menuAtPress;
+
+function rememberMenuAtPress() {
+  menuAtPress = document.querySelector('.context-menu');
+}
+
+document.addEventListener('pointerdown', rememberMenuAtPress, true);
+document.addEventListener('touchstart', rememberMenuAtPress, { capture: true, passive: true });
+document.addEventListener('click', event => {
+  const openMenu = document.querySelector('.context-menu');
+  const menuWasOpen = menuAtPress === openMenu;
+  menuAtPress = null;
+  if (!openMenu) return;
+  // A click generated on release belongs to the gesture that opened the menu.
+  if (event.detail !== 0 && !menuWasOpen) {
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    return;
+  }
+  if (openMenu.contains(event.target)) return;
+  openMenu.remove();
+  event.preventDefault();
+  event.stopImmediatePropagation();
+}, true);
+
 function openListMenu(list, header, pointer) {
   document.querySelector('.context-menu')?.remove();
   const menu = document.createElement('div');
