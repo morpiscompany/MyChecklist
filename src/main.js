@@ -509,7 +509,9 @@ function startItemDrag(item, list, row, pointer) {
   slot.className = 'item-drop-slot';
   slot.setAttribute('aria-hidden', 'true');
   slot.style.height = bounds.height + 'px';
-  source.before(slot);
+  const originSlot = slot.cloneNode();
+  originSlot.classList.add('item-origin-slot');
+  source.before(originSlot);
   row.classList.add('item-dragging');
   source.classList.add('item-drag-source');
   if (touchDrag) {
@@ -545,7 +547,7 @@ function startItemDrag(item, list, row, pointer) {
     } else if (position === 'after') {
       targetRow.parentElement.after(slot);
     } else {
-      source.before(slot);
+      slot.remove();
     }
 
     if (reduceMotion) return;
@@ -573,8 +575,12 @@ function startItemDrag(item, list, row, pointer) {
       const zone = hitZones.find(({ left, right, top, height }) =>
         x >= left && x < right && pageY >= top && pageY < top + height
       );
+      const origin = originSlot.getBoundingClientRect();
+      const overOrigin = x >= origin.left && x < origin.right && y >= origin.top && y < origin.bottom;
       const node = zone && find(zone.entry.dataset.itemId);
-      if (node) {
+      if (overOrigin) {
+        updateTarget();
+      } else if (node) {
         const ratio = (pageY - zone.top) / zone.height;
         const sameTarget = zone.entry === targetRow;
         const beforeEdge = sameTarget ? (position === 'before' ? .34 : .26) : .3;
@@ -599,6 +605,7 @@ function startItemDrag(item, list, row, pointer) {
       for (const animation of animations.values()) animation.cancel();
       targetRow?.classList.remove('drop-child');
       preview.remove();
+      originSlot.remove();
       slot.remove();
       row.classList.remove('item-dragging');
       source.classList.remove('item-drag-source');
