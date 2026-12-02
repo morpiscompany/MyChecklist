@@ -18,6 +18,7 @@ const toggleList = () => {
 };
 toggle.onclick = toggleList;
 const header = box.querySelector('.listhead');
+bindItemLongPress(header, pointer => openListMenu(list, header, pointer));
 box.addEventListener('click', event => {
   if (event.target.closest('button, .listname, .list-content')) return;
   const onCardBorder = event.target === box;
@@ -152,6 +153,57 @@ function animateNewItem(item) {
   );
 }
 
+function openListMenu(list, header, pointer) {
+  document.querySelector('.context-menu')?.remove();
+  const menu = document.createElement('div');
+  menu.className = 'context-menu';
+  menu.innerHTML = '<button type="button" data-action="rename">Renomear</button><button type="button" data-action="add">Adicionar Item</button><button type="button" data-action="delete" class="danger">Excluir Lista</button>';
+  document.body.append(menu);
+
+  const bounds = menu.getBoundingClientRect();
+  menu.style.left = Math.max(8, Math.min(pointer.clientX, window.innerWidth - bounds.width - 8)) + 'px';
+  menu.style.top = Math.max(8, Math.min(pointer.clientY + 6, window.innerHeight - bounds.height - 8)) + 'px';
+
+  const listeners = new AbortController();
+  const close = () => {
+    listeners.abort();
+    menu.remove();
+  };
+  const options = { signal: listeners.signal };
+  document.addEventListener('click', event => {
+    if (!menu.contains(event.target)) close();
+  }, options);
+  document.addEventListener('keydown', event => {
+    if (event.key === 'Escape') close();
+  }, options);
+  menu.addEventListener('click', async event => {
+    const action = event.target.closest('[data-action]')?.dataset.action;
+    if (!action) return;
+    close();
+    if (action === 'rename') header.querySelector('.listname').click();
+    if (action === 'add') requestItemName(list);
+    if (action === 'delete') {
+      const heading = deleteDialog.querySelector('h2');
+      const originalHeading = heading.textContent;
+      const total = count(list.items);
+      heading.textContent = 'Excluir lista?';
+      deleteDialog.querySelector('p').textContent = total
+        ? 'Excluir “' + list.name + '” e ' + total + (total === 1 ? ' item?' : ' itens?')
+        : 'Excluir “' + list.name + '”?';
+      deleteDialog.returnValue = '';
+      deleteDialog.showModal();
+      await new Promise(resolve => deleteDialog.addEventListener('close', resolve, { once: true }));
+      heading.textContent = originalHeading;
+      const index = state.lists.indexOf(list);
+      if (deleteDialog.returnValue === 'delete' && index !== -1) {
+        state.lists.splice(index, 1);
+        collapsedLists.delete(list.id);
+        render();
+      }
+    }
+  }, options);
+}
+
 function bindItemLongPress(row, openMenu) {
   let gesture;
   let opened = false;
@@ -162,7 +214,7 @@ function bindItemLongPress(row, openMenu) {
     gesture?.cancel();
     clearTimeout(clearClick);
     opened = false;
-    if (event.target.closest('button')) return;
+    if (event.target.closest('button, .listname')) return;
 
     const { pointerId, clientX, clientY } = event;
     const listeners = new AbortController();
@@ -178,7 +230,7 @@ function bindItemLongPress(row, openMenu) {
         return;
       }
       opened = true;
-      openMenu();
+      openMenu({ clientX, clientY });
     }, 500);
     gesture = { cancel };
 
