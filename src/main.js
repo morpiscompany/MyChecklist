@@ -168,7 +168,46 @@ function updateParentCompletion(item, siblings, now) {
   return completed;
 }
 
-function visible(n){return (!query||n.title.toLowerCase().includes(query.toLowerCase()))&&(filter==='all'||filter==='done'&&n.done||filter==='open'&&!n.done)}function render(){refreshReminders();const el=document.querySelector('#lists');el.innerHTML='';state.lists.forEach(list=>{const total=count(list.items),done=count(list.items,true),box=document.createElement('article');box.className='list';box.innerHTML=`<div class="listhead"><div class="list-heading"><button type="button" class="twisty list-toggle"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></button><div><div class="listname">${esc(list.name)}</div><div class="meta">${done} de ${total} concluídos${list.recurrence && list.recurrence !== 'Permanente' ? ' · ' + esc(list.recurrence) : ''}</div><div class="progress"><i style="width:${total?done/total*100:0}%"></i></div></div></div><button class="iconbtn" data-list="${list.id}" aria-label="Adicionar afazer"><svg viewBox="0 0 24 24"><path d="M5 12h14"/><path d="M12 5v14"/></svg></button></div><div class="children-group list-content"><div class="tree"></div></div>`;const tree=box.querySelector('.tree');const group=box.querySelector('.list-content');const toggle=box.querySelector('.list-toggle');
+function normalizeSearch(text) {
+  return text.toLowerCase().normalize('NFD').replace(/\p{M}/gu, '').trim().replace(/\s+/g, ' ');
+}
+
+function matchesWord(term, word) {
+  if (word.includes(term)) return true;
+  if (term.length < 4) return false;
+
+  const limit = term.length < 8 ? 1 : 2;
+  const minLength = term.length - limit;
+  const maxLength = Math.min(word.length, term.length + limit);
+  if (maxLength < minLength) return false;
+
+  let previousPrevious;
+  let previous = Array.from({ length: maxLength + 1 }, (_, index) => index);
+  for (let i = 1; i <= term.length; i++) {
+    const current = [i];
+    for (let j = 1; j <= maxLength; j++) {
+      const substitution = term[i - 1] === word[j - 1] ? 0 : 1;
+      current[j] = Math.min(current[j - 1] + 1, previous[j] + 1, previous[j - 1] + substitution);
+      if (i > 1 && j > 1 && term[i - 1] === word[j - 2] && term[i - 2] === word[j - 1]) {
+        current[j] = Math.min(current[j], previousPrevious[j - 2] + 1);
+      }
+    }
+    previousPrevious = previous;
+    previous = current;
+  }
+  return previous.slice(minLength).some(distance => distance <= limit);
+}
+
+let searchTerms = [];
+function matchesSearch(title) {
+  if (!query) return true;
+  const normalized = normalizeSearch(title);
+  if (normalized.includes(query)) return true;
+  const words = normalized.match(/[\p{L}\p{N}]+/gu) ?? [];
+  return searchTerms.length > 0 && searchTerms.every(term => words.some(word => matchesWord(term, word)));
+}
+
+function visible(n){return matchesSearch(n.title)&&(filter==='all'||filter==='done'&&n.done||filter==='open'&&!n.done)}function render(){refreshReminders();const el=document.querySelector('#lists');el.innerHTML='';state.lists.forEach(list=>{const total=count(list.items),done=count(list.items,true),box=document.createElement('article');box.className='list';box.innerHTML=`<div class="listhead"><div class="list-heading"><button type="button" class="twisty list-toggle"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></button><div><div class="listname">${esc(list.name)}</div><div class="meta">${done} de ${total} concluídos${list.recurrence && list.recurrence !== 'Permanente' ? ' · ' + esc(list.recurrence) : ''}</div><div class="progress"><i style="width:${total?done/total*100:0}%"></i></div></div></div><button class="iconbtn" data-list="${list.id}" aria-label="Adicionar afazer"><svg viewBox="0 0 24 24"><path d="M5 12h14"/><path d="M12 5v14"/></svg></button></div><div class="children-group list-content"><div class="tree"></div></div>`;const tree=box.querySelector('.tree');const group=box.querySelector('.list-content');const toggle=box.querySelector('.list-toggle');
 const updateListToggle = opening => {
   toggle.setAttribute('aria-expanded', String(opening));
   toggle.setAttribute('aria-label', (opening ? 'Recolher lista: ' : 'Expandir lista: ') + list.name);
@@ -1046,7 +1085,7 @@ modal.addEventListener('keydown', event => {
   if (event.key === 'Escape') closeNameDialog();
   if (event.key === 'Enter' && event.target === nameInput) confirmName.click();
 });
-document.querySelector('#theme').onclick=()=>{document.body.classList.toggle('dark');localStorage.setItem('my-checklist-theme',document.body.classList.contains('dark')?'dark':'light');document.querySelector('#theme').innerHTML='';document.querySelector('#theme').innerHTML=document.body.classList.contains('dark')?'<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M4.93 4.93l1.41 1.41m11.32 11.32 1.41 1.41M2 12h2m16 0h2M4.93 19.07l1.41-1.41m11.32-11.32 1.41-1.41"/></svg>':'<svg viewBox="0 0 24 24"><path d="M21 12.8A8.5 8.5 0 1 1 11.2 3 6.7 6.7 0 0 0 21 12.8z"/></svg>'};if(localStorage.getItem('my-checklist-theme')==='dark')document.body.classList.add('dark');document.querySelector('#lists').addEventListener('click',e=>{const b=e.target.closest('[data-list]');if(!b)return;const list=state.lists.find(x=>x.id===b.dataset.list);if(list)requestItemName(list)});document.querySelector('#search').oninput=e=>{query=e.target.value;render()};document.querySelectorAll('.filter').forEach(b=>b.onclick=()=>{filter=b.dataset.filter;document.querySelectorAll('.filter').forEach(x=>{x.classList.toggle('active',x===b);x.setAttribute('aria-pressed',String(x===b))});render()});document.querySelector('#backup').onclick=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(state)],{type:'application/json'}));a.download='my-checklist-backup.json';a.click()};document.querySelector('#restore').onclick=()=>document.querySelector('#file').click();document.querySelector('#file').onchange=e=>{const r=new FileReader();r.onload=()=>{state=JSON.parse(r.result);render()};r.readAsText(e.target.files[0])};function count(ns,done=false){return ns.reduce((a,n)=>a+(done?+n.done:1)+count(n.children,done),0)}function esc(s){return s.replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}render();
+document.querySelector('#theme').onclick=()=>{document.body.classList.toggle('dark');localStorage.setItem('my-checklist-theme',document.body.classList.contains('dark')?'dark':'light');document.querySelector('#theme').innerHTML='';document.querySelector('#theme').innerHTML=document.body.classList.contains('dark')?'<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M4.93 4.93l1.41 1.41m11.32 11.32 1.41 1.41M2 12h2m16 0h2M4.93 19.07l1.41-1.41m11.32-11.32 1.41-1.41"/></svg>':'<svg viewBox="0 0 24 24"><path d="M21 12.8A8.5 8.5 0 1 1 11.2 3 6.7 6.7 0 0 0 21 12.8z"/></svg>'};if(localStorage.getItem('my-checklist-theme')==='dark')document.body.classList.add('dark');document.querySelector('#lists').addEventListener('click',e=>{const b=e.target.closest('[data-list]');if(!b)return;const list=state.lists.find(x=>x.id===b.dataset.list);if(list)requestItemName(list)});document.querySelector('#search').oninput=e=>{query=normalizeSearch(e.target.value);searchTerms=query.match(/[\p{L}\p{N}]+/gu)??[];render()};document.querySelectorAll('.filter').forEach(b=>b.onclick=()=>{filter=b.dataset.filter;document.querySelectorAll('.filter').forEach(x=>{x.classList.toggle('active',x===b);x.setAttribute('aria-pressed',String(x===b))});render()});document.querySelector('#backup').onclick=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(state)],{type:'application/json'}));a.download='my-checklist-backup.json';a.click()};document.querySelector('#restore').onclick=()=>document.querySelector('#file').click();document.querySelector('#file').onchange=e=>{const r=new FileReader();r.onload=()=>{state=JSON.parse(r.result);render()};r.readAsText(e.target.files[0])};function count(ns,done=false){return ns.reduce((a,n)=>a+(done?+n.done:1)+count(n.children,done),0)}function esc(s){return s.replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}render();
 document.querySelector('.footer').hidden = false;
 
 document.querySelector('#refreshApp').addEventListener('click', () => {
