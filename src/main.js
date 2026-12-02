@@ -856,7 +856,7 @@ function requestItemName(list, parent) {
   openNameDialog({
     label: parent ? 'Novo subitem' : 'Novo item',
     heading: parent ? 'Como você quer chamar este subitem?' : 'Como você quer chamar este item?',
-    button: parent ? 'Criar subitem' : 'Criar item',
+    button: parent ? 'Criar Subitem' : 'Criar Item',
     example: parent ? 'Ex.: Maçã' : 'Ex.: Comprar frutas',
     accept(name) {
       const item = addItem(parent ? parent.children : list.items, name);
@@ -876,7 +876,7 @@ function requestItemName(list, parent) {
 document.querySelector('#addList').onclick = () => openNameDialog({
   label: 'Nova lista',
   heading: 'Como você quer chamar esta lista?',
-  button: 'Criar lista',
+  button: 'Criar Lista',
   example: 'Ex.: Compras da semana',
   accept(name) {
     state.lists.push({ id: uid(), name, recurrence: 'Permanente', items: [] });
