@@ -172,7 +172,12 @@ document.addEventListener('click', event => {
     event.stopImmediatePropagation();
     return;
   }
-  if (openMenu.contains(event.target)) return;
+  const bounds = openMenu.getBoundingClientRect();
+  const hitBackdrop = event.target === openMenu && (
+    event.clientX < bounds.left || event.clientX >= bounds.right ||
+    event.clientY < bounds.top || event.clientY >= bounds.bottom
+  );
+  if (openMenu.contains(event.target) && !hitBackdrop) return;
   openMenu.remove();
   event.preventDefault();
   event.stopImmediatePropagation();
