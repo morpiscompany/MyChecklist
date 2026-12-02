@@ -188,12 +188,19 @@ if (n.children.length) {
   });
 }
 row.querySelector('.check').onclick=()=>{
-  n.done=!n.done;
-  delete n.doneFromChildren;
+  const done = !n.done;
   const now = Date.now();
-  if (n.reminder && n.done) n.reminder.checkedAt = now;
-  const completed = updateParentCompletion(n, list.items, now);
-  if (n.done) completed.push(n);
+  const stack = [n];
+  const completed = [];
+  while (stack.length) {
+    const item = stack.pop();
+    if (done && !item.done) completed.push(item);
+    item.done = done;
+    delete item.doneFromChildren;
+    if (item.reminder && done) item.reminder.checkedAt = now;
+    for (const child of item.children) stack.push(child);
+  }
+  for (const parent of updateParentCompletion(n, list.items, now)) completed.push(parent);
   render();
   for (const item of completed) {
     document.querySelector('[data-item-id="' + CSS.escape(item.id) + '"] > .row')?.classList.add('just-completed');
