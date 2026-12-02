@@ -156,6 +156,8 @@ function animateNewItem(item) {
 let menuAtPress;
 let itemMenuAwaitingTouch;
 let menuTouchOrigin;
+const menuDismissDistance = 28;
+const menuScrollOrigins = new WeakMap();
 
 document.addEventListener('touchstart', event => {
   menuTouchOrigin = event.touches.length === 1 ? event.touches[0] : null;
@@ -163,12 +165,17 @@ document.addEventListener('touchstart', event => {
 document.addEventListener('touchmove', event => {
   if (!menuTouchOrigin) return;
   const touch = Array.from(event.changedTouches).find(part => part.identifier === menuTouchOrigin.identifier);
-  if (touch && Math.hypot(touch.clientX - menuTouchOrigin.clientX, touch.clientY - menuTouchOrigin.clientY) > 12) {
+  if (touch && Math.hypot(touch.clientX - menuTouchOrigin.clientX, touch.clientY - menuTouchOrigin.clientY) > menuDismissDistance) {
     document.querySelector('.context-menu')?.remove();
   }
 }, { capture: true, passive: true });
 window.addEventListener('scroll', () => {
-  document.querySelector('.context-menu')?.remove();
+  const menu = document.querySelector('.context-menu');
+  if (!menu) return;
+  const origin = menuScrollOrigins.get(menu);
+  if (!matchMedia('(pointer: coarse)').matches || Math.abs(window.scrollY - origin) >= menuDismissDistance) {
+    menu.remove();
+  }
 }, { passive: true });
 
 
@@ -211,7 +218,7 @@ function openListMenu(list, header, pointer) {
   const position = state.lists.indexOf(list);
   menu.querySelector('[data-action="up"]').disabled = position <= 0;
   menu.querySelector('[data-action="down"]').disabled = position >= state.lists.length - 1;
-  document.body.append(menu);
+  document.body.append(menu);menuScrollOrigins.set(menu, window.scrollY);
 
   const bounds = menu.getBoundingClientRect();
   menu.style.left = Math.max(8, Math.min(pointer.clientX, window.innerWidth - bounds.width - 8)) + 'px';
@@ -479,7 +486,7 @@ function bindItemTouchDrag(row, openMenu, startDrag) {
     const touch = Array.from(event.changedTouches).find(entry => entry.identifier === gesture.start.identifier);
     if (!touch) return;
     const { clientX, clientY } = touch;
-    if (!gesture.drag && Math.hypot(clientX - gesture.start.clientX, clientY - gesture.start.clientY) <= 8) return;
+    if (!gesture.drag && Math.hypot(clientX - gesture.start.clientX, clientY - gesture.start.clientY) <= (gesture.closeMenu ? menuDismissDistance : 8)) return;
     if (event.cancelable) event.preventDefault();
     if (!gesture.drag) {
       clearTimeout(gesture.timer);
@@ -546,7 +553,7 @@ function bindItemLongPress(row, openMenu, startDrag, dragBeforeHold = false) {
 
     window.addEventListener('pointermove', move => {
       if (move.pointerId !== pointerId) return;
-      if (Math.hypot(move.clientX - clientX, move.clientY - clientY) <= 8 && !drag) return;
+      if (Math.hypot(move.clientX - clientX, move.clientY - clientY) <= (opened && event.pointerType === 'touch' ? menuDismissDistance : 8) && !drag) return;
       if (!opened && !dragBeforeHold) {
         cancel();
         return;
@@ -614,7 +621,7 @@ function menu(n,list,anchor){
   if (previousMenu && itemMenusByTrigger.get(anchor) === previousMenu) return;
   const m=document.createElement('div');
   itemMenusByTrigger.set(anchor, m);
-  m.className='context-menu';m.innerHTML='<button data-action="edit">Editar</button><button data-action="sub">Adicionar Subitem</button><button data-action="dup">Duplicar</button><button data-action="del" class="danger">Excluir</button>';document.body.append(m);const r=anchor.getBoundingClientRect();m.style.left=Math.max(8,r.right-180)+'px';m.style.top=(r.bottom+6)+'px';m.onclick=e=>{const act=e.target.dataset.action;if(!act)return;if(act==='edit'){
+  m.className='context-menu';m.innerHTML='<button data-action="edit">Editar</button><button data-action="sub">Adicionar Subitem</button><button data-action="dup">Duplicar</button><button data-action="del" class="danger">Excluir</button>';document.body.append(m);menuScrollOrigins.set(m, window.scrollY);const r=anchor.getBoundingClientRect();m.style.left=Math.max(8,r.right-180)+'px';m.style.top=(r.bottom+6)+'px';m.onclick=e=>{const act=e.target.dataset.action;if(!act)return;if(act==='edit'){
   m.remove();
   openNameDialog({
     label: 'Editar item',
