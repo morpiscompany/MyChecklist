@@ -73,7 +73,7 @@ function draw(n,parent,depth,list){const wrap=document.createElement('div');wrap
   n.done=!n.done;
   render();
   if(n.done) document.querySelector('[data-item-id="' + CSS.escape(n.id) + '"] > .row')?.classList.add('just-completed');
-};row.querySelector('.rowmenu').onclick=e=>{e.stopPropagation();menu(n,list,e.currentTarget)};bindItemLongPress(row,()=>{const button=row.querySelector('.rowmenu');menu(n,list,button);const openedMenu=document.querySelector('.context-menu');return ()=>openedMenu?.remove()},()=>startItemDrag(n,list,row));wrap.append(row)}if(n.children.length){const group=document.createElement('div');group.className='children-group'+(collapsed.has(n.id)?' collapsed':'');group.inert=collapsed.has(n.id);n.children.forEach(c=>draw(c,group,depth+1,list));wrap.append(group)}parent.append(wrap)}
+};row.querySelector('.rowmenu').onclick=e=>{e.stopPropagation();menu(n,list,e.currentTarget)};bindItemLongPress(row,()=>{const button=row.querySelector('.rowmenu');menu(n,list,button);const openedMenu=document.querySelector('.context-menu');return ()=>openedMenu?.remove()},pointer=>startItemDrag(n,list,row,pointer),true);wrap.append(row)}if(n.children.length){const group=document.createElement('div');group.className='children-group'+(collapsed.has(n.id)?' collapsed':'');group.inert=collapsed.has(n.id);n.children.forEach(c=>draw(c,group,depth+1,list));wrap.append(group)}parent.append(wrap)}
 const deleteDialog = document.querySelector('#deleteItemDialog');
 const undoNotice = document.querySelector('#deleteUndo');
 let undoTimer;
@@ -217,7 +217,16 @@ function openListMenu(list, header, pointer) {
   return close;
 }
 
-function startItemDrag(item, list, row) {
+function startItemDrag(item, list, row, pointer) {
+  const bounds = row.getBoundingClientRect();
+  const preview = row.cloneNode(true);
+  preview.classList.add('item-drag-preview');
+  preview.setAttribute('aria-hidden', 'true');
+  preview.inert = true;
+  preview.style.width = bounds.width + 'px';
+  document.body.append(preview);
+  const offsetX = pointer.clientX - bounds.left;
+  const offsetY = pointer.clientY - bounds.top;
   let targetRow;
   let destination;
   let position;
@@ -230,6 +239,7 @@ function startItemDrag(item, list, row) {
 
   return {
     move(y, x) {
+      preview.style.transform = 'translate3d(' + (x - offsetX) + 'px,' + (y - offsetY) + 'px,0)';
       clearTarget();
       const candidate = document.elementFromPoint(x, y)?.closest('.row');
       if (!candidate) return;
@@ -247,6 +257,7 @@ function startItemDrag(item, list, row) {
     finish(commit) {
       const target = destination;
       clearTarget();
+      preview.remove();
       row.classList.remove('item-dragging');
       if (!commit || !target) return;
 
@@ -353,7 +364,7 @@ function startListDrag(list, card) {
   };
 }
 
-function bindItemLongPress(row, openMenu, startDrag) {
+function bindItemLongPress(row, openMenu, startDrag, dragBeforeHold = false) {
   let gesture;
   let opened = false;
   let clearClick;
@@ -388,14 +399,16 @@ function bindItemLongPress(row, openMenu, startDrag) {
     window.addEventListener('pointermove', move => {
       if (move.pointerId !== pointerId) return;
       if (Math.hypot(move.clientX - clientX, move.clientY - clientY) <= 8 && !drag) return;
-      if (!opened) {
+      if (!opened && !dragBeforeHold) {
         cancel();
         return;
       }
       if (!startDrag) return;
       if (!drag) {
+        clearTimeout(timer);
         closeMenu?.();
-        drag = startDrag();
+        opened = true;
+        drag = startDrag({ clientX, clientY });
         row.setPointerCapture(pointerId);
       }
       drag.move(move.clientY, move.clientX);
