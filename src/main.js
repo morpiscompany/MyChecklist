@@ -259,6 +259,10 @@ function startItemDrag(item, list, row, pointer) {
   preview.setAttribute('aria-hidden', 'true');
   preview.inert = true;
   preview.style.width = bounds.width + 'px';
+  if (pointer.pointerType === 'touch') {
+    preview.style.transition = 'none';
+    preview.style.transform = 'translate3d(' + bounds.left + 'px,' + bounds.top + 'px,0)';
+  }
   document.body.append(preview);
   const offsetX = pointer.clientX - bounds.left;
   const offsetY = pointer.clientY - bounds.top;
