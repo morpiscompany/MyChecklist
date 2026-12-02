@@ -143,7 +143,7 @@ if (document.documentElement.dataset.initialTheme === 'dark') {
   <form>
     <label>Data e Horário:<input name="start" type="datetime-local" required></label>
     <label>Repetir:<select name="repeat"><option value="once">Uma Vez</option><option value="daily">Todos os Dias</option><option value="weekly">Toda Semana</option></select></label>
-    <label>Comentário<textarea name="comment" rows="2" maxlength="500" placeholder="Ex.: 750 ml"></textarea></label>
+    <label>Comentário:<textarea name="comment" rows="2" maxlength="500" placeholder="Ex.: 750 ml"></textarea></label>
     <label class="reminder-reset"><input name="reset" type="checkbox"><span class="check reminder-check" aria-hidden="true"><svg viewBox="0 0 24 24"><path pathLength="1" d="M4 12l5 5 11-11"/></svg></span><span>Desmarcar a Cada Repetição</span></label>
     <p>Os avisos aparecem dentro do app. As notificações com o app fechado ainda não estão disponíveis.</p>
     <div class="modal-actions"><button type="button" class="secondary" data-remove-reminder>Remover</button><button type="submit" form="cancelReminder" class="secondary">Cancelar</button><button type="submit" class="primary">Salvar</button></div>
