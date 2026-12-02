@@ -221,10 +221,10 @@ function startItemDrag(item, list, row, pointer) {
   const bounds = row.getBoundingClientRect();
   const preview = row.cloneNode(true);
   preview.classList.add('item-drag-preview');
-  if (pointer.pointerType === 'mouse') preview.classList.add('desktop-drag-preview');
   preview.setAttribute('aria-hidden', 'true');
   preview.inert = true;
   preview.style.width = bounds.width + 'px';
+  preview.style.transform = 'translate3d(' + bounds.left + 'px,' + bounds.top + 'px,0)';
   document.body.append(preview);
   const offsetX = pointer.clientX - bounds.left;
   const offsetY = pointer.clientY - bounds.top;
