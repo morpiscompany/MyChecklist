@@ -69,6 +69,7 @@ input:not([type=file]),textarea{-webkit-user-select:text;user-select:text}
 .search:focus{outline:1px solid #4b78b3;outline-offset:1px}
 .dark .search:focus{outline-color:#6384ad}
 .row,.listhead{-webkit-touch-callout:none}
+.context-menu button:disabled{opacity:.45;cursor:default;background:transparent}
 </style></head><body><script>
 if (document.documentElement.dataset.initialTheme === 'dark') {
   document.body.classList.add('dark');
@@ -83,4 +84,4 @@ if (document.documentElement.dataset.initialTheme === 'dark') {
 </form>
 </dialog>
 <div id="deleteUndo" hidden><span role="status"></span><button type="button">Desfazer</button></div>
-<script type="module" src="./src/main.js?v=23"></script></body></html>
+<script type="module" src="./src/main.js?v=24"></script></body></html>
