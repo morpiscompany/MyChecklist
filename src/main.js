@@ -484,6 +484,10 @@ function startItemDrag(item, list, row, pointer) {
   const bounds = row.getBoundingClientRect();
   const preview = row.cloneNode(true);
   const source = row.parentElement;
+  const siblings = parentOf(item.id, list.items)?.children ?? list.items;
+  const sourceIndex = siblings.indexOf(item);
+  const previousSibling = siblings[sourceIndex - 1];
+  const nextSibling = siblings[sourceIndex + 1];
   const slot = document.createElement('div');
   const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const offsetX = pointer.clientX - bounds.left;
@@ -537,9 +541,13 @@ function startItemDrag(item, list, row, pointer) {
 
     targetRow?.classList.remove('drop-child');
     targetRow = candidate;
-    destination = node;
+    const samePosition = (nextPosition === 'before' && node === nextSibling) ||
+      (nextPosition === 'after' && node === previousSibling);
+    destination = samePosition ? undefined : node;
     position = nextPosition;
-    if (position === 'child') {
+    if (samePosition) {
+      slot.remove();
+    } else if (position === 'child') {
       slot.remove();
       targetRow.classList.add('drop-child');
     } else if (position === 'before') {
