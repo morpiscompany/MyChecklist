@@ -100,6 +100,13 @@ input:not([type=file]),textarea{-webkit-user-select:text;user-select:text}
 .reminder-notice:not([hidden]){position:fixed;bottom:calc(16px + env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);z-index:24;width:max-content;max-width:calc(100% - 32px);display:flex;gap:12px;align-items:center;background:#1b232d;color:#edf2f7;padding:10px 14px;border-radius:12px}
 .reminder-notice span{overflow-wrap:anywhere}
 .reminder-bell svg{width:16px;height:16px;display:block;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+#reminderDialog{box-sizing:border-box;max-height:calc(100dvh - 40px)}
+#reminderDialog :is(input[type="datetime-local"],select){display:block;box-sizing:border-box;width:100%;min-width:0;max-width:100%;min-height:46px;margin-top:6px;padding:10px 12px;border:1px solid #dce2e8;border-radius:11px;background:#fff;color:inherit;font:inherit}
+#reminderDialog input::-webkit-date-and-time-value{text-align:left;margin:0}
+.dark #reminderDialog :is(input[type="datetime-local"],select){background:#11161d;border-color:#344250}
+#reminderDialog :is(input,select):focus-visible{outline:1px solid #6384ad;outline-offset:1px}
+#reminderDialog .modal-actions{flex-wrap:wrap}
+#reminderDialog .modal-actions [data-remove-reminder]{margin-right:auto}
 </style></head><body><script>
 if (document.documentElement.dataset.initialTheme === 'dark') {
   document.body.classList.add('dark');
@@ -122,8 +129,8 @@ if (document.documentElement.dataset.initialTheme === 'dark') {
     <label>Repetir<select name="repeat"><option value="once">Uma vez</option><option value="daily">Todos os dias</option><option value="weekly">Toda semana</option></select></label>
     <label><input name="reset" type="checkbox"> Desmarcar a cada repetição</label>
     <p>Os avisos aparecem dentro do app. As notificações com o app fechado ainda não estão disponíveis.</p>
-    <div class="modal-actions"><button type="button" class="secondary" data-remove-reminder>Remover</button><button type="submit" class="primary">Salvar</button></div>
+    <div class="modal-actions"><button type="button" class="secondary" data-remove-reminder>Remover</button><button type="submit" form="cancelReminder" class="secondary">Cancelar</button><button type="submit" class="primary">Salvar</button></div>
   </form>
-  <form method="dialog"><button class="secondary">Cancelar</button></form>
+  <form id="cancelReminder" method="dialog"></form>
 </dialog>
 <script type="module" src="./src/main.js?v=64"></script></body></html>
