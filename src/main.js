@@ -153,14 +153,6 @@ function animateNewItem(item) {
   );
 }
 
-document.addEventListener('click', event => {
-  const openMenu = document.querySelector('.context-menu');
-  if (!openMenu || openMenu.contains(event.target)) return;
-  openMenu.remove();
-  event.preventDefault();
-  event.stopImmediatePropagation();
-}, true);
-
 function openListMenu(list, header, pointer) {
   document.querySelector('.context-menu')?.remove();
   const menu = document.createElement('div');
@@ -229,11 +221,10 @@ function startItemDrag(item, list, row, pointer) {
   const bounds = row.getBoundingClientRect();
   const preview = row.cloneNode(true);
   preview.classList.add('item-drag-preview');
+  if (pointer.pointerType === 'mouse') preview.classList.add('desktop-drag-preview');
   preview.setAttribute('aria-hidden', 'true');
   preview.inert = true;
   preview.style.width = bounds.width + 'px';
-  preview.style.transition = 'none';
-  preview.style.transform = 'translate3d(' + bounds.left + 'px,' + bounds.top + 'px,0)';
   document.body.append(preview);
   const offsetX = pointer.clientX - bounds.left;
   const offsetY = pointer.clientY - bounds.top;
@@ -393,23 +384,6 @@ function startListDrag(list, card) {
   };
 }
 
-function ignoreLongPressReleaseClick() {
-  const listeners = new AbortController();
-  const options = { capture: true, signal: listeners.signal };
-  const stop = () => {
-    clearTimeout(timeout);
-    listeners.abort();
-  };
-  const timeout = setTimeout(stop, 500);
-  document.addEventListener('touchstart', stop, { ...options, passive: true });
-  document.addEventListener('keydown', stop, options);
-  window.addEventListener('click', event => {
-    event.preventDefault();
-    event.stopImmediatePropagation();
-    stop();
-  }, options);
-}
-
 function bindItemTouchDrag(row, openMenu, startDrag) {
   let gesture;
 
@@ -458,18 +432,10 @@ function bindItemTouchDrag(row, openMenu, startDrag) {
     if (!touch) return;
     const { drag, closeMenu } = gesture;
     reset();
-    if (drag || closeMenu) {
-      ignoreLongPressReleaseClick();
-      if (event.cancelable) event.preventDefault();
-    }
+    if ((drag || closeMenu) && event.cancelable) event.preventDefault();
     if (drag) {
-      let commit = false;
-      try {
-        drag.move(touch.clientY, touch.clientX);
-        commit = row.isConnected;
-      } finally {
-        drag.finish(commit);
-      }
+      drag.move(touch.clientY, touch.clientX);
+      drag.finish(true);
     }
   }, { passive: false });
 
@@ -545,7 +511,6 @@ function bindItemLongPress(row, openMenu, startDrag, dragBeforeHold = false) {
     const finish = release => {
       if (release.pointerId !== pointerId) return;
       cancel();
-      if (opened && event.pointerType === 'touch' && release.type === 'pointerup') ignoreLongPressReleaseClick();
       if (opened) clearClick = setTimeout(() => { opened = false; }, 450);
       if (drag && dragBeforeHold && release.type === 'pointerup') {
         drag.move(release.clientY, release.clientX);
