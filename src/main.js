@@ -702,6 +702,12 @@ function bindItemTouchDrag(row, openMenu, startDrag) {
     }
     if (!gesture.drag && distance <= menuDismissDistance) return;
     if (event.cancelable) event.preventDefault();
+    if (!event.defaultPrevented) {
+      gesture.closeMenu?.();
+      gesture.drag?.finish(false);
+      reset();
+      return;
+    }
     if (!gesture.drag) {
       clearTimeout(gesture.timer);
       gesture.closeMenu?.();
