@@ -45,6 +45,23 @@ const reminderForm = reminderDialog.querySelector('form');
 const reminderNotice = document.querySelector('#reminderNotice');
 let reminderItem;
 
+for (const dialog of [commentDialog, reminderDialog]) {
+  let pressedOutside = false;
+  function isOutside(event) {
+    if (event.target !== dialog) return false;
+    const { top, right, bottom, left } = dialog.getBoundingClientRect();
+    return event.clientX < left || event.clientX >= right ||
+      event.clientY < top || event.clientY >= bottom;
+  }
+  dialog.addEventListener('pointerdown', event => {
+    pressedOutside = isOutside(event);
+  });
+  dialog.addEventListener('click', event => {
+    if (pressedOutside && isOutside(event)) dialog.close();
+    pressedOutside = false;
+  });
+}
+
 function latestReminderCycle(reminder, now) {
   const first = new Date(reminder.start);
   if (!Number.isFinite(+first) || first > now) return null;
