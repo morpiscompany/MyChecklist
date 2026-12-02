@@ -156,7 +156,7 @@ function animateNewItem(item) {
 let menuAtPress;
 let itemMenuAwaitingTouch;
 let menuTouchOrigin;
-const menuDismissDistance = 28;
+const menuDismissDistance = 34;
 const menuScrollOrigins = new WeakMap();
 
 document.addEventListener('touchstart', event => {
