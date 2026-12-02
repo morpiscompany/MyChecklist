@@ -244,10 +244,7 @@ function openListMenu(list, header, pointer) {
   document.querySelector('.context-menu')?.remove();
   const menu = document.createElement('div');
   menu.className = 'context-menu';
-  menu.innerHTML = '<button type="button" data-action="rename">Renomear</button><button type="button" data-action="add">Adicionar Item</button><button type="button" data-action="up">Mover para cima</button><button type="button" data-action="down">Mover para baixo</button><button type="button" data-action="delete" class="danger">Excluir Lista</button>';
-  const position = state.lists.indexOf(list);
-  menu.querySelector('[data-action="up"]').disabled = position <= 0;
-  menu.querySelector('[data-action="down"]').disabled = position >= state.lists.length - 1;
+  menu.innerHTML = '<button type="button" data-action="rename">Renomear</button><button type="button" data-action="add">Adicionar Item</button><button type="button" data-action="delete" class="danger">Excluir Lista</button>';
   document.body.append(menu);menuScrollOrigins.set(menu, window.scrollY);
 
   const bounds = menu.getBoundingClientRect();
@@ -272,15 +269,6 @@ function openListMenu(list, header, pointer) {
     close();
     if (action === 'rename') header.querySelector('.listname').click();
     if (action === 'add') requestItemName(list);
-    if (action === 'up' || action === 'down') {
-      const index = state.lists.indexOf(list);
-      const next = index + (action === 'up' ? -1 : 1);
-      if (index >= 0 && next >= 0 && next < state.lists.length) {
-        state.lists.splice(index, 1);
-        state.lists.splice(next, 0, list);
-        render();
-      }
-    }
     if (action === 'delete') {
       const heading = deleteDialog.querySelector('h2');
       const originalHeading = heading.textContent;
