@@ -70,7 +70,7 @@ input:not([type=file]),textarea{-webkit-user-select:text;user-select:text}
 .dark .search:focus{outline-color:#6384ad}
 .row,.listhead{-webkit-touch-callout:none}
 .context-menu button:disabled{opacity:.45;cursor:default;background:transparent}
-.listhead{touch-action:none}
+ .listhead{touch-action:pan-y pinch-zoom}
 .list-dragging{position:relative;z-index:1;outline:2px solid #548fec;outline-offset:2px;box-shadow:0 12px 28px #0004;cursor:grabbing}
 .list-dragging .listhead{cursor:grabbing}
 .row{touch-action:pan-y pinch-zoom}
@@ -126,4 +126,4 @@ if (document.documentElement.dataset.initialTheme === 'dark') {
   </form>
   <form method="dialog"><button class="secondary">Cancelar</button></form>
 </dialog>
-<script type="module" src="./src/main.js?v=60"></script></body></html>
+<script type="module" src="./src/main.js?v=61"></script></body></html>
