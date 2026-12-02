@@ -150,4 +150,10 @@ if (document.documentElement.dataset.initialTheme === 'dark') {
   </form>
   <form id="cancelReminder" method="dialog"></form>
 </dialog>
-<script type="module" src="./src/main.js?v=67"></script></body></html>
+<script type="module" src="./src/main.js?v=67"></script><script>
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' }).catch(error => {
+    console.warn('Modo offline indisponível:', error);
+  });
+}
+</script></body></html>
