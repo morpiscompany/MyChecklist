@@ -1,5 +1,22 @@
 function uid(){return crypto.randomUUID?crypto.randomUUID():Date.now().toString(36)+Math.random().toString(36).slice(2)}
-const KEY='my-checklist-v1';let state=JSON.parse(localStorage.getItem(KEY)||'null')||{lists:[{id:uid(),name:'Minha primeira lista',recurrence:'Permanente',items:[{id:uid(),title:'Toque em ⋯ para editar',done:false,children:[]}]}]};let filter='all',query='';const collapsed=new Set();
+const KEY='my-checklist-v1';let state=JSON.parse(localStorage.getItem(KEY)||'null')||{lists:[{id:uid(),name:'Minha primeira lista',recurrence:'Permanente',items:[{id:uid(),title:'Toque em ⋯ para editar',done:false,children:[]}]}]};let filter='all',query='';
+const DISCLOSURE_KEY = 'my-checklist-disclosure-v1';
+function loadDisclosure() {
+  try {
+    return JSON.parse(localStorage.getItem(DISCLOSURE_KEY)) ?? {};
+  } catch {
+    return {};
+  }
+}
+const savedDisclosure = loadDisclosure();
+const savedCollapsedItems = new Set(Array.isArray(savedDisclosure.items) ? savedDisclosure.items : []);
+const collapsed = new Set(savedCollapsedItems);
+function saveDisclosure() {
+  localStorage.setItem(DISCLOSURE_KEY, JSON.stringify({
+    items: [...savedCollapsedItems],
+    lists: [...collapsedLists],
+  }));
+}
 const save=()=>localStorage.setItem(KEY,JSON.stringify(state));
 const find=(id,nodes=state.lists.flatMap(l=>l.items))=>{for(const n of nodes){if(n.id===id)return n;const x=find(id,n.children);if(x)return x}};const parentOf=(id,nodes)=>{for(const n of nodes){if(n.children.some(c=>c.id===id))return n;const p=parentOf(id,n.children);if(p)return p}};const remove=(id,nodes)=>{const i=nodes.findIndex(n=>n.id===id);if(i>=0){nodes.splice(i,1);return true}return nodes.some(n=>remove(id,n.children))};
 const reminderDialog = document.querySelector('#reminderDialog');
@@ -124,6 +141,7 @@ group.inert = collapsedLists.has(list.id);
 const toggleList = () => {
   const opening = collapsedLists.has(list.id);
   collapsedLists[opening ? 'delete' : 'add'](list.id);
+  saveDisclosure();
   updateListToggle(opening);
   animateDisclosure(group, opening);
 };
@@ -146,15 +164,19 @@ list.items.forEach(n=>draw(n,tree,0,list));if (!tree.querySelector('.row')) {
   else if (filter === 'open') message.textContent = 'Nenhum item pendente.';
   tree.append(message);
 };el.append(box)});save()}
-const collapsedLists = new Set();
+const collapsedLists = new Set(Array.isArray(savedDisclosure.lists) ? savedDisclosure.lists : []);
 const treeHeightAnimations = new WeakMap();
 
-function toggleTreeNode(n, row, immediate = false) {
+function toggleTreeNode(n, row, immediate = false, temporary = false) {
   const group = row.parentElement.querySelector(':scope > .children-group');
   if (!group) return;
 
   const opening = collapsed.has(n.id);
   collapsed[opening ? 'delete' : 'add'](n.id);
+  if (!temporary) {
+    savedCollapsedItems[opening ? 'delete' : 'add'](n.id);
+    saveDisclosure();
+  }
   row.classList.toggle('expanded', opening);
   animateDisclosure(group, opening, immediate);
 }
@@ -410,6 +432,7 @@ function openListMenu(list, header, pointer) {
       if (deleteDialog.returnValue === 'delete' && index !== -1) {
         state.lists.splice(index, 1);
         collapsedLists.delete(list.id);
+        saveDisclosure();
         render();
       }
     }
@@ -443,12 +466,12 @@ function startItemDrag(item, list, row, pointer) {
     document.body.style.minHeight = document.body.getBoundingClientRect().height + 'px';
   }
   if (wasExpanded) {
-    toggleTreeNode(item, row, pointer.pointerType === 'touch');
+    toggleTreeNode(item, row, pointer.pointerType === 'touch', true);
     preview.classList.remove('expanded');
   }
 
   function restoreOriginalBranch() {
-    if (wasExpanded && row.isConnected) toggleTreeNode(item, row);
+    if (wasExpanded && row.isConnected) toggleTreeNode(item, row, false, true);
   }
 
   function clearTarget() {
@@ -505,6 +528,8 @@ function startItemDrag(item, list, row, pointer) {
       if (position === 'child') {
         target.children.push(item);
         collapsed.delete(target.id);
+        savedCollapsedItems.delete(target.id);
+        saveDisclosure();
       } else {
         const parent = parentOf(target.id, targetList.items);
         const siblings = parent ? parent.children : targetList.items;
