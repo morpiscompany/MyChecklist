@@ -69,7 +69,14 @@ function animateDisclosure(group, opening, immediate = false) {
     }
   };
 }
-function draw(n,parent,depth,list){const wrap=document.createElement('div');wrap.className='node-wrap';wrap.dataset.itemId=n.id;if(visible(n)){const row=document.createElement('div');row.dataset.itemId=n.id;row.className='row'+(n.children.length&&!collapsed.has(n.id)?' expanded':'');row.innerHTML=`<span class="indent" style="--indent:${depth*22}px"></span><button class="twisty" aria-label="Expandir ou recolher">${n.children.length?'<svg viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"/></svg>':''}</button><button class="check ${n.done?'done':''}" aria-label="Concluir item" aria-pressed="${n.done}"><svg viewBox="0 0 24 24" aria-hidden="true"><path pathLength="1" d="M4 12l5 5 11-11"/></svg></button><span class="label ${n.done?'done':''}"><span>${esc(n.title)}</span></span><button class="rowmenu">⋯</button>`;row.querySelector('.twisty').onclick=e=>{e.stopPropagation();toggleTreeNode(n,row)};row.querySelector('.check').onclick=()=>{
+function draw(n,parent,depth,list){const wrap=document.createElement('div');wrap.className='node-wrap';wrap.dataset.itemId=n.id;if(visible(n)){const row=document.createElement('div');row.dataset.itemId=n.id;row.className='row'+(n.children.length&&!collapsed.has(n.id)?' expanded':'');row.innerHTML=`<span class="indent" style="--indent:${depth*22}px"></span><button class="twisty" aria-label="Expandir ou recolher">${n.children.length?'<svg viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"/></svg>':''}</button><button class="check ${n.done?'done':''}" aria-label="Concluir item" aria-pressed="${n.done}"><svg viewBox="0 0 24 24" aria-hidden="true"><path pathLength="1" d="M4 12l5 5 11-11"/></svg></button><span class="label ${n.done?'done':''}"><span>${esc(n.title)}</span></span><button class="rowmenu">⋯</button>`;row.querySelector('.twisty').onclick=e=>{e.stopPropagation();toggleTreeNode(n,row)};
+if (n.children.length) {
+  row.classList.add('row-expandable');
+  row.addEventListener('click', event => {
+    if (!event.target.closest('button')) toggleTreeNode(n, row);
+  });
+}
+row.querySelector('.check').onclick=()=>{
   n.done=!n.done;
   render();
   if(n.done) document.querySelector('[data-item-id="' + CSS.escape(n.id) + '"] > .row')?.classList.add('just-completed');
@@ -78,10 +85,33 @@ const deleteDialog = document.querySelector('#deleteItemDialog');
 const undoNotice = document.querySelector('#deleteUndo');
 let undoTimer;
 
+let undoMotion;
+
+function setUndoNoticeVisible(visible) {
+  undoMotion?.cancel();
+  if (visible) undoNotice.hidden = false;
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    undoNotice.hidden = !visible;
+    return;
+  }
+  const offscreen = { transform: 'translate(-50%, 16px)', opacity: 0 };
+  const onscreen = { transform: 'translate(-50%, 0)', opacity: 1 };
+  undoMotion = undoNotice.animate(visible ? [offscreen, onscreen] : [onscreen, offscreen], {
+    duration: visible ? 230 : 180,
+    easing: 'ease-out',
+    fill: 'both',
+  });
+  undoMotion.onfinish = () => {
+    if (!visible) undoNotice.hidden = true;
+    undoMotion.cancel();
+    undoMotion = undefined;
+  };
+}
+
 function offerDeleteUndo(list, parent, index, item) {
   const undo = undoNotice.querySelector('button');
   clearTimeout(undoTimer);
-  undoNotice.hidden = false;
+  setUndoNoticeVisible(true);
   undo.onclick = () => {
     if (!state.lists.includes(list) || (parent && find(parent.id, list.items) !== parent)) {
       undoNotice.querySelector('span').textContent = 'Não foi possível restaurar o item.';
@@ -91,12 +121,12 @@ function offerDeleteUndo(list, parent, index, item) {
     const siblings = parent ? parent.children : list.items;
     siblings.splice(index, 0, item);
     clearTimeout(undoTimer);
-    undoNotice.hidden = true;
+    setUndoNoticeVisible(false);
     render();
   };
   undo.hidden = false;
   undoNotice.querySelector('span').textContent = 'Item excluído.';
-  undoTimer = setTimeout(() => { undoNotice.hidden = true; }, 8000);
+  undoTimer = setTimeout(() => { setUndoNoticeVisible(false); }, 8000);
 }
 
 async function deleteItem(item, list, anchor) {

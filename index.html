@@ -89,6 +89,8 @@ input:not([type=file]),textarea{-webkit-user-select:text;user-select:text}
   .context-menu button:active{background:#f0f4f8}
   .dark .context-menu button:active{background:#263441}
 }
+.row-expandable{cursor:pointer}
+.list-dragging .row-expandable,.row-expandable.item-dragging{cursor:grabbing}
 </style></head><body><script>
 if (document.documentElement.dataset.initialTheme === 'dark') {
   document.body.classList.add('dark');
@@ -103,4 +105,4 @@ if (document.documentElement.dataset.initialTheme === 'dark') {
 </form>
 </dialog>
 <div id="deleteUndo" hidden><span role="status"></span><button type="button">Desfazer</button></div>
-<script type="module" src="./src/main.js?v=54"></script></body></html>
+<script type="module" src="./src/main.js?v=55"></script></body></html>
