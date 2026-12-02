@@ -154,20 +154,24 @@ function animateNewItem(item) {
 }
 
 let menuAtPress;
+let itemMenuAwaitingTouch;
 
 function rememberMenuAtPress() {
   menuAtPress = document.querySelector('.context-menu');
 }
 
 document.addEventListener('pointerdown', rememberMenuAtPress, true);
-document.addEventListener('touchstart', rememberMenuAtPress, { capture: true, passive: true });
+document.addEventListener('touchstart', () => {
+  itemMenuAwaitingTouch = null;
+  rememberMenuAtPress();
+}, { capture: true, passive: true });
 document.addEventListener('click', event => {
   const openMenu = document.querySelector('.context-menu');
   const menuWasOpen = menuAtPress === openMenu;
   menuAtPress = null;
   if (!openMenu) return;
   // A click generated on release belongs to the gesture that opened the menu.
-  if (event.detail !== 0 && !menuWasOpen) {
+  if (event.detail !== 0 && (!menuWasOpen || itemMenuAwaitingTouch === openMenu)) {
     event.preventDefault();
     event.stopImmediatePropagation();
     return;
@@ -431,7 +435,10 @@ function bindItemTouchDrag(row, openMenu, startDrag) {
     gesture = {
       start,
       timer: setTimeout(() => {
-        if (row.isConnected) gesture.closeMenu = openMenu(start);
+        if (row.isConnected) {
+          gesture.closeMenu = openMenu(start);
+          itemMenuAwaitingTouch = document.querySelector('.context-menu');
+        }
       }, 500),
     };
   }, { passive: true });
