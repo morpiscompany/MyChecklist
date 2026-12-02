@@ -221,6 +221,7 @@ function startItemDrag(item, list, row, pointer) {
   const bounds = row.getBoundingClientRect();
   const preview = row.cloneNode(true);
   preview.classList.add('item-drag-preview');
+  if (pointer.pointerType === 'mouse') preview.classList.add('desktop-drag-preview');
   preview.setAttribute('aria-hidden', 'true');
   preview.inert = true;
   preview.style.width = bounds.width + 'px';
@@ -443,7 +444,10 @@ function bindItemLongPress(row, openMenu, startDrag, dragBeforeHold = false) {
     const options = { signal: listeners.signal };
     let closeMenu;
     let drag;
+    let moveFrame;
+    let latestMove;
     const cancel = () => {
+      if (moveFrame !== undefined) cancelAnimationFrame(moveFrame);
       clearTimeout(timer);
       listeners.abort();
       gesture = undefined;
@@ -470,10 +474,20 @@ function bindItemLongPress(row, openMenu, startDrag, dragBeforeHold = false) {
         clearTimeout(timer);
         closeMenu?.();
         opened = true;
-        drag = startDrag({ clientX, clientY });
+        drag = startDrag({ clientX, clientY, pointerType: event.pointerType });
         if (!dragBeforeHold) row.setPointerCapture(pointerId);
       }
-      drag.move(move.clientY, move.clientX);
+      if (!dragBeforeHold || event.pointerType !== 'mouse') {
+        drag.move(move.clientY, move.clientX);
+        return;
+      }
+      latestMove = move;
+      if (moveFrame === undefined) {
+        moveFrame = requestAnimationFrame(() => {
+          moveFrame = undefined;
+          drag.move(latestMove.clientY, latestMove.clientX);
+        });
+      }
     }, options);
     const finish = release => {
       if (release.pointerId !== pointerId) return;
