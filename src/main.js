@@ -489,6 +489,7 @@ function startItemDrag(item, list, row, pointer) {
   const offsetX = pointer.clientX - bounds.left;
   const offsetY = pointer.clientY - bounds.top;
   const wasExpanded = item.children.length > 0 && !collapsed.has(item.id);
+  const touchDrag = pointer.pointerType === 'touch';
   const previousMinHeight = document.body.style.minHeight;
   const animations = new Map();
   const rows = [...document.querySelectorAll('.list-content:not(.collapsed) .node-wrap > .row')]
@@ -511,8 +512,9 @@ function startItemDrag(item, list, row, pointer) {
   source.before(slot);
   row.classList.add('item-dragging');
   source.classList.add('item-drag-source');
-  if (pointer.pointerType === 'touch') {
+  if (touchDrag) {
     document.body.style.minHeight = document.body.getBoundingClientRect().height + 'px';
+    document.documentElement.classList.add('item-touch-drag');
   }
   if (wasExpanded) {
     toggleTreeNode(item, row, true, true);
@@ -596,7 +598,10 @@ function startItemDrag(item, list, row, pointer) {
       slot.remove();
       row.classList.remove('item-dragging');
       source.classList.remove('item-drag-source');
-      document.body.style.minHeight = previousMinHeight;
+      if (touchDrag) {
+        document.body.style.minHeight = previousMinHeight;
+        document.documentElement.classList.remove('item-touch-drag');
+      }
 
       const restoreOriginalBranch = () => {
         if (wasExpanded && row.isConnected) toggleTreeNode(item, row, false, true);
@@ -725,6 +730,7 @@ function bindItemTouchDrag(row, openMenu, startDrag) {
 
   row.addEventListener('touchstart', event => {
     if (event.touches.length !== 1 || event.target.closest('button')) return;
+    gesture?.drag?.finish(false);
     reset();
     const touch = event.changedTouches[0];
     const start = { identifier: touch.identifier, clientX: touch.clientX, clientY: touch.clientY, pointerType: 'touch' };

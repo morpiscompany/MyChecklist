@@ -74,6 +74,7 @@ input:not([type=file]),textarea{-webkit-user-select:text;user-select:text}
 .list-dragging{position:relative;z-index:1;outline:2px solid #548fec;outline-offset:2px;box-shadow:0 12px 28px #0004;cursor:grabbing}
 .list-dragging .listhead{cursor:grabbing}
 .row{touch-action:pan-y pinch-zoom}
+html.item-touch-drag,html.item-touch-drag body{overflow:hidden;overscroll-behavior:none;overflow-anchor:none;touch-action:none}
 .item-drag-source{position:relative}.row.item-dragging{position:absolute;inset:0 0 auto;opacity:0;pointer-events:none}.item-drop-slot{border-radius:10px;background:color-mix(in srgb,#548fec 8%,transparent);outline:1px dashed #548fec66;outline-offset:-2px}
 .row.item-drag-preview{opacity:.82;transition:none;will-change:transform;position:fixed;top:0;left:0;z-index:30;box-sizing:border-box;pointer-events:none;background:#fff;box-shadow:0 8px 24px #0005;outline:1px solid #548fec}
 .dark .row.item-drag-preview{background:#263441}
@@ -158,7 +159,7 @@ if (document.documentElement.dataset.initialTheme === 'dark') {
     <div class="modal-actions"><button type="button" class="secondary" data-cancel-comment>Cancelar</button><button type="submit" class="primary">Salvar</button></div>
   </form>
 </dialog>
-<script type="module" src="./src/main.js?v=71"></script><script>
+<script type="module" src="./src/main.js?v=72"></script><script>
 if ('serviceWorker' in navigator) {
   navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' }).catch(error => {
     console.warn('Modo offline indisponível:', error);
