@@ -521,6 +521,12 @@ function startItemDrag(item, list, row, pointer) {
     preview.classList.remove('expanded');
   }
 
+  // Keep the hit zones fixed while the preview slot moves the rows.
+  const hitZones = rows.map(entry => {
+    const { left, right, top } = entry.parentElement.getBoundingClientRect();
+    return { entry, left, right, top: top + window.scrollY, height: entry.offsetHeight };
+  });
+
   function updateTarget(candidate, node, nextPosition) {
     if (candidate === targetRow && nextPosition === position) return;
     const before = reduceMotion ? [] : rows.map(entry => entry.getBoundingClientRect().top);
@@ -563,23 +569,21 @@ function startItemDrag(item, list, row, pointer) {
       lastY = y;
       lastScrollY = window.scrollY;
       preview.style.transform = 'translate3d(' + (x - offsetX) + 'px,' + (y - offsetY) + 'px,0)';
-      const gap = slot.getBoundingClientRect();
-      if (x < gap.left || x >= gap.right || y < gap.top || y >= gap.bottom) {
-        const candidate = rows.find(entry => {
-          const bounds = entry.parentElement.getBoundingClientRect();
-          return x >= bounds.left && x < bounds.right && y >= bounds.top && y < bounds.top + entry.offsetHeight;
-        });
-        const node = candidate && find(candidate.dataset.itemId);
-        if (!node) {
-          updateTarget();
-        } else {
-          const ratio = (y - candidate.parentElement.getBoundingClientRect().top) / candidate.offsetHeight;
-          const sameTarget = candidate === targetRow;
-          const beforeEdge = sameTarget && position === 'before' ? .34 : .3;
-          const afterEdge = sameTarget && position === 'after' ? .66 : .7;
-          const nextPosition = ratio < beforeEdge ? 'before' : ratio > afterEdge ? 'after' : 'child';
-          updateTarget(candidate, node, nextPosition);
-        }
+      const pageY = y + window.scrollY;
+      const zone = hitZones.find(({ left, right, top, height }) =>
+        x >= left && x < right && pageY >= top && pageY < top + height
+      );
+      const node = zone && find(zone.entry.dataset.itemId);
+      if (node) {
+        const ratio = (pageY - zone.top) / zone.height;
+        const sameTarget = zone.entry === targetRow;
+        const beforeEdge = sameTarget ? (position === 'before' ? .34 : .26) : .3;
+        const afterEdge = sameTarget ? (position === 'after' ? .66 : .74) : .7;
+        const nextPosition = ratio < beforeEdge ? 'before' : ratio > afterEdge ? 'after' : 'child';
+        updateTarget(zone.entry, node, nextPosition);
+      } else {
+        const gap = slot.getBoundingClientRect();
+        if (x < gap.left || x >= gap.right || y < gap.top || y >= gap.bottom) updateTarget();
       }
       if (!destination) return;
       if (y < 60) window.scrollBy(0, -12);
