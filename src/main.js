@@ -525,7 +525,15 @@ function bindItemLongPress(row, openMenu, startDrag, dragBeforeHold = false) {
   }, true);
 }
 
-function menu(n,list,anchor){document.querySelector('.context-menu')?.remove();const m=document.createElement('div');m.className='context-menu';m.innerHTML='<button data-action="edit">Editar</button><button data-action="sub">Adicionar Subitem</button><button data-action="dup">Duplicar</button><button data-action="del" class="danger">Excluir</button>';document.body.append(m);const r=anchor.getBoundingClientRect();m.style.left=Math.max(8,r.right-180)+'px';m.style.top=(r.bottom+6)+'px';m.onclick=e=>{const act=e.target.dataset.action;if(!act)return;if(act==='edit'){
+const itemMenusByTrigger = new WeakMap();
+
+function menu(n,list,anchor){
+  const previousMenu = document.querySelector('.context-menu');
+  previousMenu?.remove();
+  if (previousMenu && itemMenusByTrigger.get(anchor) === previousMenu) return;
+  const m=document.createElement('div');
+  itemMenusByTrigger.set(anchor, m);
+  m.className='context-menu';m.innerHTML='<button data-action="edit">Editar</button><button data-action="sub">Adicionar Subitem</button><button data-action="dup">Duplicar</button><button data-action="del" class="danger">Excluir</button>';document.body.append(m);const r=anchor.getBoundingClientRect();m.style.left=Math.max(8,r.right-180)+'px';m.style.top=(r.bottom+6)+'px';m.onclick=e=>{const act=e.target.dataset.action;if(!act)return;if(act==='edit'){
   m.remove();
   openNameDialog({
     label: 'Editar item',
@@ -567,7 +575,7 @@ function requestItemName(list, parent) {
     label: parent ? 'Novo subitem' : 'Novo item',
     heading: parent ? 'Como você quer chamar este subitem?' : 'Como você quer chamar este item?',
     button: parent ? 'Criar subitem' : 'Criar item',
-    example: parent ? 'Ex.: Cabo USB-C' : 'Ex.: Comprar frutas',
+    example: parent ? 'Ex.: Maçã' : 'Ex.: Comprar frutas',
     accept(name) {
       const item = addItem(parent ? parent.children : list.items, name);
       render();
