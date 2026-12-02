@@ -764,13 +764,33 @@ function bindItemLongPress(row, openMenu, startDrag, dragBeforeHold = false, use
 
 const itemMenusByTrigger = new WeakMap();
 
+function positionItemMenu(menu, anchor) {
+  const viewport = window.visualViewport;
+  const margin = 12;
+  const left = (viewport?.offsetLeft ?? 0) + margin;
+  const top = (viewport?.offsetTop ?? 0) + margin;
+  const right = left + (viewport?.width ?? window.innerWidth) - 2 * margin;
+  const bottom = top + (viewport?.height ?? window.innerHeight) - 2 * margin;
+  const bounds = anchor.getBoundingClientRect();
+  const availableHeight = Math.max(1, bottom - top);
+  if (menu.offsetHeight > availableHeight) {
+    menu.style.maxHeight = availableHeight + 'px';
+    menu.style.overflowY = 'auto';
+  }
+  const y = bounds.bottom + 6 + menu.offsetHeight <= bottom
+    ? bounds.bottom + 6
+    : bounds.top - 6 - menu.offsetHeight;
+  menu.style.left = Math.max(left, Math.min(bounds.right - menu.offsetWidth, right - menu.offsetWidth)) + 'px';
+  menu.style.top = Math.max(top, Math.min(y, bottom - menu.offsetHeight)) + 'px';
+}
+
 function menu(n,list,anchor){
   const previousMenu = document.querySelector('.context-menu');
   previousMenu?.remove();
   if (previousMenu && itemMenusByTrigger.get(anchor) === previousMenu) return;
   const m=document.createElement('div');
   itemMenusByTrigger.set(anchor, m);
-  m.className='context-menu';m.innerHTML='<button data-action="edit">Editar</button><button data-action="sub">Adicionar Subitem</button><button data-action="reminder">Lembrar-me</button><button data-action="dup">Duplicar</button><button data-action="del" class="danger">Excluir</button>';document.body.append(m);menuScrollOrigins.set(m, window.scrollY);const r=anchor.getBoundingClientRect();m.style.left=Math.max(8,r.right-180)+'px';m.style.top=(r.bottom+6)+'px';m.onclick=e=>{const act=e.target.dataset.action;if(!act)return;if(act==='edit'){
+  m.className='context-menu';m.innerHTML='<button data-action="edit">Editar</button><button data-action="sub">Adicionar Subitem</button><button data-action="reminder">Lembrar-me</button><button data-action="dup">Duplicar</button><button data-action="del" class="danger">Excluir</button>';document.body.append(m);menuScrollOrigins.set(m, window.scrollY);positionItemMenu(m, anchor);m.onclick=e=>{const act=e.target.dataset.action;if(!act)return;if(act==='edit'){
   m.remove();
   openNameDialog({
     label: 'Editar item',
