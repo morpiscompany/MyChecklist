@@ -91,6 +91,15 @@ input:not([type=file]),textarea{-webkit-user-select:text;user-select:text}
 }
 .row-expandable{cursor:pointer}
 .list-dragging .row-expandable,.row-expandable.item-dragging{cursor:grabbing}
+#reminderDialog{color:inherit;border:0;max-width:calc(100% - 32px)}
+#reminderDialog::backdrop{background:#11182766;backdrop-filter:blur(5px)}
+#reminderDialog form>label:not([hidden]){display:block;margin-block:12px}
+#reminderDialog input[type=checkbox]{width:auto}
+#reminderDialog select{display:block;width:100%;font:inherit;padding:8px;margin-top:4px}
+#reminderDialog p{font-size:13px}
+.reminder-notice:not([hidden]){position:fixed;bottom:calc(16px + env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);z-index:24;width:max-content;max-width:calc(100% - 32px);display:flex;gap:12px;align-items:center;background:#1b232d;color:#edf2f7;padding:10px 14px;border-radius:12px}
+.reminder-notice span{overflow-wrap:anywhere}
+.reminder-bell svg{width:16px;height:16px;display:block;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 </style></head><body><script>
 if (document.documentElement.dataset.initialTheme === 'dark') {
   document.body.classList.add('dark');
@@ -105,4 +114,16 @@ if (document.documentElement.dataset.initialTheme === 'dark') {
 </form>
 </dialog>
 <div id="deleteUndo" hidden><span role="status"></span><button type="button">Desfazer</button></div>
-<script type="module" src="./src/main.js?v=56"></script></body></html>
+<div id="reminderNotice" class="reminder-notice" hidden><span role="status"></span><button type="button" class="secondary">Fechar</button></div>
+<dialog id="reminderDialog" class="modal-card" aria-labelledby="reminderTitle">
+  <h2 id="reminderTitle">Lembrete do item</h2>
+  <form>
+    <label>Data e horário<input name="start" type="datetime-local" required></label>
+    <label>Repetir<select name="repeat"><option value="once">Uma vez</option><option value="daily">Todos os dias</option><option value="weekly">Toda semana</option></select></label>
+    <label><input name="reset" type="checkbox"> Desmarcar a cada repetição</label>
+    <p>Os avisos aparecem dentro do app. As notificações com o app fechado ainda não estão disponíveis.</p>
+    <div class="modal-actions"><button type="button" class="secondary" data-remove-reminder>Remover</button><button type="submit" class="primary">Salvar</button></div>
+  </form>
+  <form method="dialog"><button class="secondary">Cancelar</button></form>
+</dialog>
+<script type="module" src="./src/main.js?v=57"></script></body></html>

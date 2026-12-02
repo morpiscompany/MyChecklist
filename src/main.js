@@ -2,7 +2,100 @@ function uid(){return crypto.randomUUID?crypto.randomUUID():Date.now().toString(
 const KEY='my-checklist-v1';let state=JSON.parse(localStorage.getItem(KEY)||'null')||{lists:[{id:uid(),name:'Minha primeira lista',recurrence:'Permanente',items:[{id:uid(),title:'Toque em ⋯ para editar',done:false,children:[]}]}]};let filter='all',query='';const collapsed=new Set();
 const save=()=>localStorage.setItem(KEY,JSON.stringify(state));
 const find=(id,nodes=state.lists.flatMap(l=>l.items))=>{for(const n of nodes){if(n.id===id)return n;const x=find(id,n.children);if(x)return x}};const parentOf=(id,nodes)=>{for(const n of nodes){if(n.children.some(c=>c.id===id))return n;const p=parentOf(id,n.children);if(p)return p}};const remove=(id,nodes)=>{const i=nodes.findIndex(n=>n.id===id);if(i>=0){nodes.splice(i,1);return true}return nodes.some(n=>remove(id,n.children))};
-function visible(n){return (!query||n.title.toLowerCase().includes(query.toLowerCase()))&&(filter==='all'||filter==='done'&&n.done||filter==='open'&&!n.done)}function render(){const el=document.querySelector('#lists');el.innerHTML='';state.lists.forEach(list=>{const total=count(list.items),done=count(list.items,true),box=document.createElement('article');box.className='list';box.innerHTML=`<div class="listhead"><div class="list-heading"><button type="button" class="twisty list-toggle"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></button><div><div class="listname">${esc(list.name)}</div><div class="meta">${done} de ${total} concluídos · ${list.recurrence}</div><div class="progress"><i style="width:${total?done/total*100:0}%"></i></div></div></div><button class="iconbtn" data-list="${list.id}" aria-label="Adicionar afazer"><svg viewBox="0 0 24 24"><path d="M5 12h14"/><path d="M12 5v14"/></svg></button></div><div class="children-group list-content"><div class="tree"></div></div>`;const tree=box.querySelector('.tree');const group=box.querySelector('.list-content');const toggle=box.querySelector('.list-toggle');
+const reminderDialog = document.querySelector('#reminderDialog');
+const reminderForm = reminderDialog.querySelector('form');
+const reminderNotice = document.querySelector('#reminderNotice');
+let reminderItem;
+
+function latestReminderCycle(reminder, now) {
+  const first = new Date(reminder.start);
+  if (!Number.isFinite(+first) || first > now) return null;
+  const step = reminder.repeat === 'weekly' ? 7 : reminder.repeat === 'daily' ? 1 : 0;
+  if (!step) return +first;
+  const day = date => Date.UTC(date.getFullYear(), date.getMonth(), date.getDate());
+  let cycle = Math.floor((day(now) - day(first)) / (86400000 * step));
+  const atCycle = index => {
+    const date = new Date(first);
+    date.setDate(first.getDate() + index * step);
+    return +date;
+  };
+  if (atCycle(cycle) > +now) cycle--;
+  return cycle < 0 ? null : atCycle(cycle);
+}
+
+function refreshReminders(now = new Date()) {
+  let changed = false;
+  const due = [];
+  const stack = state.lists.flatMap(list => list.items);
+  while (stack.length) {
+    const item = stack.pop();
+    for (const child of item.children) stack.push(child);
+    const reminder = item.reminder;
+    if (!reminder) continue;
+    const cycle = latestReminderCycle(reminder, now);
+    if (cycle === null || cycle <= (reminder.lastCycle ?? -Infinity)) continue;
+    reminder.lastCycle = cycle;
+    changed = true;
+    if (reminder.repeat !== 'once' && reminder.reset && item.done && (reminder.checkedAt ?? 0) < cycle) item.done = false;
+    if (!item.done) due.push(item.title);
+  }
+  if (due.length) {
+    reminderNotice.querySelector('span').textContent = 'Lembrete: ' + due.join(', ');
+    reminderNotice.hidden = false;
+  }
+  return changed;
+}
+
+function openReminder(item) {
+  reminderItem = item;
+  reminderForm.elements.start.value = item.reminder?.start ?? '';
+  reminderForm.elements.repeat.value = item.reminder?.repeat ?? 'once';
+  reminderForm.elements.reset.checked = item.reminder?.reset ?? true;
+  reminderForm.querySelector('[data-remove-reminder]').hidden = !item.reminder;
+  updateReminderReset();
+  reminderDialog.showModal();
+}
+
+function updateReminderReset() {
+  const once = reminderForm.elements.repeat.value === 'once';
+  reminderForm.elements.reset.disabled = once;
+  reminderForm.elements.reset.closest('label').hidden = once;
+}
+
+reminderForm.elements.repeat.addEventListener('change', updateReminderReset);
+reminderForm.querySelector('[data-remove-reminder]').onclick = () => {
+  delete reminderItem.reminder;
+  reminderDialog.close();
+  render();
+};
+reminderForm.addEventListener('submit', event => {
+  event.preventDefault();
+  const start = reminderForm.elements.start.value;
+  const repeat = reminderForm.elements.repeat.value;
+  if (!Number.isFinite(+new Date(start))) return;
+  const now = new Date();
+  const reminder = { start, repeat, reset: repeat !== 'once' && reminderForm.elements.reset.checked, checkedAt: +now };
+  reminder.lastCycle = latestReminderCycle(reminder, now);
+  if (repeat === 'once' && reminder.lastCycle !== null) {
+    reminderForm.elements.start.setCustomValidity('Escolha uma data e hora futuras.');
+    reminderForm.elements.start.reportValidity();
+    return;
+  }
+  reminderItem.reminder = reminder;
+  reminderDialog.close();
+  render();
+});
+reminderForm.elements.start.addEventListener('input', () => reminderForm.elements.start.setCustomValidity(''));
+reminderNotice.querySelector('button').onclick = () => { reminderNotice.hidden = true; };
+
+function checkReminders() {
+  if (!document.hidden && refreshReminders()) render();
+}
+document.addEventListener('visibilitychange', checkReminders);
+window.addEventListener('pageshow', checkReminders);
+setInterval(checkReminders, 15000);
+
+function visible(n){return (!query||n.title.toLowerCase().includes(query.toLowerCase()))&&(filter==='all'||filter==='done'&&n.done||filter==='open'&&!n.done)}function render(){refreshReminders();const el=document.querySelector('#lists');el.innerHTML='';state.lists.forEach(list=>{const total=count(list.items),done=count(list.items,true),box=document.createElement('article');box.className='list';box.innerHTML=`<div class="listhead"><div class="list-heading"><button type="button" class="twisty list-toggle"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></button><div><div class="listname">${esc(list.name)}</div><div class="meta">${done} de ${total} concluídos${list.recurrence && list.recurrence !== 'Permanente' ? ' · ' + esc(list.recurrence) : ''}</div><div class="progress"><i style="width:${total?done/total*100:0}%"></i></div></div></div><button class="iconbtn" data-list="${list.id}" aria-label="Adicionar afazer"><svg viewBox="0 0 24 24"><path d="M5 12h14"/><path d="M12 5v14"/></svg></button></div><div class="children-group list-content"><div class="tree"></div></div>`;const tree=box.querySelector('.tree');const group=box.querySelector('.list-content');const toggle=box.querySelector('.list-toggle');
 const updateListToggle = opening => {
   toggle.setAttribute('aria-expanded', String(opening));
   toggle.setAttribute('aria-label', (opening ? 'Recolher lista: ' : 'Expandir lista: ') + list.name);
@@ -69,7 +162,7 @@ function animateDisclosure(group, opening, immediate = false) {
     }
   };
 }
-function draw(n,parent,depth,list){const wrap=document.createElement('div');wrap.className='node-wrap';wrap.dataset.itemId=n.id;if(visible(n)){const row=document.createElement('div');row.dataset.itemId=n.id;row.className='row'+(n.children.length&&!collapsed.has(n.id)?' expanded':'');row.innerHTML=`<span class="indent" style="--indent:${depth*22}px"></span><button class="twisty" aria-label="Expandir ou recolher">${n.children.length?'<svg viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"/></svg>':''}</button><button class="check ${n.done?'done':''}" aria-label="Concluir item" aria-pressed="${n.done}"><svg viewBox="0 0 24 24" aria-hidden="true"><path pathLength="1" d="M4 12l5 5 11-11"/></svg></button><span class="label ${n.done?'done':''}"><span>${esc(n.title)}</span></span><button class="rowmenu">⋯</button>`;row.querySelector('.twisty').onclick=e=>{e.stopPropagation();toggleTreeNode(n,row)};
+function draw(n,parent,depth,list){const wrap=document.createElement('div');wrap.className='node-wrap';wrap.dataset.itemId=n.id;if(visible(n)){const row=document.createElement('div');row.dataset.itemId=n.id;row.className='row'+(n.children.length&&!collapsed.has(n.id)?' expanded':'');row.innerHTML=`<span class="indent" style="--indent:${depth*22}px"></span><button class="twisty" aria-label="Expandir ou recolher">${n.children.length?'<svg viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"/></svg>':''}</button><button class="check ${n.done?'done':''}" aria-label="Concluir item" aria-pressed="${n.done}"><svg viewBox="0 0 24 24" aria-hidden="true"><path pathLength="1" d="M4 12l5 5 11-11"/></svg></button><span class="label ${n.done?'done':''}"><span>${esc(n.title)}</span></span>${n.reminder ? '<span class="reminder-bell" title="Lembrete configurado" aria-label="Lembrete configurado"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9m-8 12a2 2 0 0 0 4 0"/></svg></span>' : ''}<button class="rowmenu">⋯</button>`;row.querySelector('.twisty').onclick=e=>{e.stopPropagation();toggleTreeNode(n,row)};
 if (n.children.length) {
   row.classList.add('row-expandable');
   row.addEventListener('click', event => {
@@ -78,6 +171,7 @@ if (n.children.length) {
 }
 row.querySelector('.check').onclick=()=>{
   n.done=!n.done;
+  if (n.reminder && n.done) n.reminder.checkedAt = Date.now();
   render();
   if(n.done) document.querySelector('[data-item-id="' + CSS.escape(n.id) + '"] > .row')?.classList.add('just-completed');
 };row.querySelector('.rowmenu').onclick=e=>{e.stopPropagation();menu(n,list,e.currentTarget)};bindItemLongPress(row,()=>{const button=row.querySelector('.rowmenu');menu(n,list,button);const openedMenu=document.querySelector('.context-menu');return ()=>openedMenu?.remove()},pointer=>startItemDrag(n,list,row,pointer),true);wrap.append(row)}if(n.children.length){const group=document.createElement('div');group.className='children-group'+(collapsed.has(n.id)?' collapsed':'');group.inert=collapsed.has(n.id);n.children.forEach(c=>draw(c,group,depth+1,list));wrap.append(group)}parent.append(wrap)}
@@ -639,7 +733,7 @@ function menu(n,list,anchor){
   if (previousMenu && itemMenusByTrigger.get(anchor) === previousMenu) return;
   const m=document.createElement('div');
   itemMenusByTrigger.set(anchor, m);
-  m.className='context-menu';m.innerHTML='<button data-action="edit">Editar</button><button data-action="sub">Adicionar Subitem</button><button data-action="dup">Duplicar</button><button data-action="del" class="danger">Excluir</button>';document.body.append(m);menuScrollOrigins.set(m, window.scrollY);const r=anchor.getBoundingClientRect();m.style.left=Math.max(8,r.right-180)+'px';m.style.top=(r.bottom+6)+'px';m.onclick=e=>{const act=e.target.dataset.action;if(!act)return;if(act==='edit'){
+  m.className='context-menu';m.innerHTML='<button data-action="edit">Editar</button><button data-action="sub">Adicionar Subitem</button><button data-action="reminder">Lembrar-me</button><button data-action="dup">Duplicar</button><button data-action="del" class="danger">Excluir</button>';document.body.append(m);menuScrollOrigins.set(m, window.scrollY);const r=anchor.getBoundingClientRect();m.style.left=Math.max(8,r.right-180)+'px';m.style.top=(r.bottom+6)+'px';m.onclick=e=>{const act=e.target.dataset.action;if(!act)return;if(act==='edit'){
   m.remove();
   openNameDialog({
     label: 'Editar item',
@@ -653,7 +747,7 @@ function menu(n,list,anchor){
     },
   });
   return;
-} else if(act==='sub'){m.remove();requestItemName(list,n);return}else if(act==='dup'){list.items.push({...structuredClone(n),id:uid()})}else if(act==='del'){m.remove();deleteItem(n,list,anchor);return}m.remove();render()};setTimeout(()=>{const close=e=>{if(!m.contains(e.target)){m.remove();document.removeEventListener('click',close)}};document.addEventListener('click',close);document.addEventListener('keydown',e=>{if(e.key==='Escape')m.remove()},{once:true})},0)}
+} else if(act==='sub'){m.remove();requestItemName(list,n);return}else if(act==='reminder'){m.remove();openReminder(n);return}else if(act==='dup'){list.items.push({...structuredClone(n),id:uid()})}else if(act==='del'){m.remove();deleteItem(n,list,anchor);return}m.remove();render()};setTimeout(()=>{const close=e=>{if(!m.contains(e.target)){m.remove();document.removeEventListener('click',close)}};document.addEventListener('click',close);document.addEventListener('keydown',e=>{if(e.key==='Escape')m.remove()},{once:true})},0)}
 const modal = document.querySelector('#listModal');
 const nameInput = document.querySelector('#listName');
 const confirmName = document.querySelector('#confirmList');
