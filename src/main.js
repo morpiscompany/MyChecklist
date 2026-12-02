@@ -364,13 +364,75 @@ function startListDrag(list, card) {
   };
 }
 
+function bindItemTouchDrag(row, openMenu, startDrag) {
+  let gesture;
+
+  function reset() {
+    if (!gesture) return;
+    clearTimeout(gesture.timer);
+    gesture = undefined;
+  }
+
+  row.addEventListener('touchstart', event => {
+    if (event.touches.length !== 1 || event.target.closest('button')) return;
+    reset();
+    const touch = event.changedTouches[0];
+    const start = { identifier: touch.identifier, clientX: touch.clientX, clientY: touch.clientY };
+    gesture = {
+      start,
+      timer: setTimeout(() => {
+        if (row.isConnected) gesture.closeMenu = openMenu(start);
+      }, 500),
+    };
+  }, { passive: true });
+
+  row.addEventListener('touchmove', event => {
+    if (!gesture) return;
+    if (event.touches.length !== 1) {
+      gesture.drag?.finish(false);
+      reset();
+      return;
+    }
+    const touch = Array.from(event.changedTouches).find(entry => entry.identifier === gesture.start.identifier);
+    if (!touch) return;
+    const { clientX, clientY } = touch;
+    if (!gesture.drag && Math.hypot(clientX - gesture.start.clientX, clientY - gesture.start.clientY) <= 8) return;
+    if (event.cancelable) event.preventDefault();
+    if (!gesture.drag) {
+      clearTimeout(gesture.timer);
+      gesture.closeMenu?.();
+      gesture.drag = startDrag(gesture.start);
+    }
+    gesture.drag.move(clientY, clientX);
+  }, { passive: false });
+
+  row.addEventListener('touchend', event => {
+    if (!gesture) return;
+    const touch = Array.from(event.changedTouches).find(entry => entry.identifier === gesture.start.identifier);
+    if (!touch) return;
+    const { drag, closeMenu } = gesture;
+    reset();
+    if ((drag || closeMenu) && event.cancelable) event.preventDefault();
+    if (drag) {
+      drag.move(touch.clientY, touch.clientX);
+      drag.finish(true);
+    }
+  }, { passive: false });
+
+  row.addEventListener('touchcancel', () => {
+    gesture?.drag?.finish(false);
+    reset();
+  });
+}
+
 function bindItemLongPress(row, openMenu, startDrag, dragBeforeHold = false) {
+  if (dragBeforeHold) bindItemTouchDrag(row, openMenu, startDrag);
   let gesture;
   let opened = false;
   let clearClick;
 
   row.addEventListener('pointerdown', event => {
-    if (!event.isPrimary || event.button !== 0) return;
+    if (!event.isPrimary || event.button !== 0 || (dragBeforeHold && event.pointerType === 'touch')) return;
     gesture?.cancel();
     clearTimeout(clearClick);
     opened = false;
@@ -438,7 +500,7 @@ function bindItemLongPress(row, openMenu, startDrag, dragBeforeHold = false) {
     if (opened) event.preventDefault();
   }, true);
   row.addEventListener('contextmenu', event => {
-    if (gesture || opened) event.preventDefault();
+    if (gesture || opened || (dragBeforeHold && event.target.closest('.row'))) event.preventDefault();
   });
   row.addEventListener('click', event => {
     if (!opened || event.detail === 0) return;
