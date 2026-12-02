@@ -107,6 +107,18 @@ input:not([type=file]),textarea{-webkit-user-select:text;user-select:text}
 #reminderDialog :is(input,select):focus-visible{outline:1px solid #6384ad;outline-offset:1px}
 #reminderDialog .modal-actions{flex-wrap:wrap}
 #reminderDialog .modal-actions [data-remove-reminder]{margin-right:auto}
+#reminderDialog form>label:not([hidden]){display:grid;grid-template-columns:minmax(0,1fr)}
+#reminderDialog :is(input[type="datetime-local"],select){height:48px;min-inline-size:0;inline-size:100%}
+#reminderDialog input[type="datetime-local"]{-webkit-appearance:none;appearance:none}
+#reminderDialog input::-webkit-date-and-time-value{min-height:0}
+#reminderDialog .reminder-reset:not([hidden]){position:relative;display:flex;align-items:center;gap:8px}
+#reminderDialog .reminder-reset input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:pointer}
+.reminder-reset input:checked + .reminder-check{background:#40a269;border-color:#40a269}
+.reminder-reset input:checked + .reminder-check svg{display:block}
+.reminder-reset input:focus-visible + .reminder-check{outline:2px solid #6384ad;outline-offset:2px}
+@media(prefers-reduced-motion:no-preference){
+ .reminder-reset input:checked + .reminder-check path{stroke-dasharray:1;animation:draw-check 220ms ease-out both}
+}
 </style></head><body><script>
 if (document.documentElement.dataset.initialTheme === 'dark') {
   document.body.classList.add('dark');
@@ -123,11 +135,11 @@ if (document.documentElement.dataset.initialTheme === 'dark') {
 <div id="deleteUndo" hidden><span role="status"></span><button type="button">Desfazer</button></div>
 <div id="reminderNotice" class="reminder-notice" hidden><span role="status"></span><button type="button" class="secondary">Fechar</button></div>
 <dialog id="reminderDialog" class="modal-card" aria-labelledby="reminderTitle">
-  <h2 id="reminderTitle">Lembrete do item</h2>
+  <h2 id="reminderTitle">Lembrete do Item</h2>
   <form>
-    <label>Data e horário<input name="start" type="datetime-local" required></label>
-    <label>Repetir<select name="repeat"><option value="once">Uma vez</option><option value="daily">Todos os dias</option><option value="weekly">Toda semana</option></select></label>
-    <label><input name="reset" type="checkbox"> Desmarcar a cada repetição</label>
+    <label>Data e Horário:<input name="start" type="datetime-local" required></label>
+    <label>Repetir:<select name="repeat"><option value="once">Uma Vez</option><option value="daily">Todos os Dias</option><option value="weekly">Toda Semana</option></select></label>
+    <label class="reminder-reset"><input name="reset" type="checkbox"><span class="check reminder-check" aria-hidden="true"><svg viewBox="0 0 24 24"><path pathLength="1" d="M4 12l5 5 11-11"/></svg></span><span>Desmarcar a Cada Repetição</span></label>
     <p>Os avisos aparecem dentro do app. As notificações com o app fechado ainda não estão disponíveis.</p>
     <div class="modal-actions"><button type="button" class="secondary" data-remove-reminder>Remover</button><button type="submit" form="cancelReminder" class="secondary">Cancelar</button><button type="submit" class="primary">Salvar</button></div>
   </form>
