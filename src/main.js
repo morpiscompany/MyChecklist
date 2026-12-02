@@ -155,6 +155,22 @@ function animateNewItem(item) {
 
 let menuAtPress;
 let itemMenuAwaitingTouch;
+let menuTouchOrigin;
+
+document.addEventListener('touchstart', event => {
+  menuTouchOrigin = event.touches.length === 1 ? event.touches[0] : null;
+}, { capture: true, passive: true });
+document.addEventListener('touchmove', event => {
+  if (!menuTouchOrigin) return;
+  const touch = Array.from(event.changedTouches).find(part => part.identifier === menuTouchOrigin.identifier);
+  if (touch && Math.hypot(touch.clientX - menuTouchOrigin.clientX, touch.clientY - menuTouchOrigin.clientY) > 12) {
+    document.querySelector('.context-menu')?.remove();
+  }
+}, { capture: true, passive: true });
+window.addEventListener('scroll', () => {
+  document.querySelector('.context-menu')?.remove();
+}, { passive: true });
+
 
 function rememberMenuAtPress() {
   menuAtPress = document.querySelector('.context-menu');
