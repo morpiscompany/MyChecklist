@@ -424,68 +424,97 @@ function ignoreLongPressReleaseClick() {
   }, options);
 }
 
+let cancelActiveItemTouch;
+
 function bindItemTouchDrag(row, openMenu, startDrag) {
-  let gesture;
-
-  function reset() {
-    if (!gesture) return;
-    clearTimeout(gesture.timer);
-    gesture = undefined;
-  }
-
   row.addEventListener('touchstart', event => {
-    if (event.touches.length !== 1 || event.target.closest('button')) return;
-    reset();
+    const interruptedDrag = cancelActiveItemTouch?.();
+    if (interruptedDrag || !row.isConnected ||
+        event.touches.length !== 1 || event.target.closest('button')) return;
+
     const touch = event.changedTouches[0];
     const start = { identifier: touch.identifier, clientX: touch.clientX, clientY: touch.clientY, pointerType: 'touch' };
-    gesture = {
-      start,
-      timer: setTimeout(() => {
-        if (row.isConnected) gesture.closeMenu = openMenu(start);
-      }, 500),
-    };
-  }, { passive: true });
+    const listeners = new AbortController();
+    const options = { capture: true, signal: listeners.signal };
+    let drag;
+    let closeMenu;
+    let timer;
 
-  row.addEventListener('touchmove', event => {
-    if (!gesture) return;
-    if (event.touches.length !== 1) {
-      gesture.drag?.finish(false);
-      reset();
-      return;
+    function cleanup() {
+      clearTimeout(timer);
+      listeners.abort();
+      if (cancelActiveItemTouch === cancel) cancelActiveItemTouch = undefined;
     }
-    const touch = Array.from(event.changedTouches).find(entry => entry.identifier === gesture.start.identifier);
-    if (!touch) return;
-    const { clientX, clientY } = touch;
-    if (!gesture.drag && Math.hypot(clientX - gesture.start.clientX, clientY - gesture.start.clientY) <= 8) return;
-    if (event.cancelable) event.preventDefault();
-    if (!gesture.drag) {
-      clearTimeout(gesture.timer);
-      gesture.closeMenu?.();
-      gesture.drag = startDrag(gesture.start);
-    }
-    gesture.drag.move(clientY, clientX);
-  }, { passive: false });
 
-  row.addEventListener('touchend', event => {
-    if (!gesture) return;
-    const touch = Array.from(event.changedTouches).find(entry => entry.identifier === gesture.start.identifier);
-    if (!touch) return;
-    const { drag, closeMenu } = gesture;
-    reset();
-    if (drag || closeMenu) {
-      ignoreLongPressReleaseClick();
+    function cancel() {
+      cleanup();
+      drag?.finish(false);
+      return Boolean(drag);
+    }
+
+    function changedTouch(event) {
+      return Array.from(event.changedTouches).find(entry => entry.identifier === start.identifier);
+    }
+
+    cancelActiveItemTouch = cancel;
+    timer = setTimeout(() => {
+      if (row.isConnected) closeMenu = openMenu(start);
+      else cancel();
+    }, 500);
+
+    document.addEventListener('touchmove', event => {
+      if (!row.isConnected || event.touches.length !== 1) {
+        cancel();
+        return;
+      }
+      const touch = changedTouch(event);
+      if (!touch) return;
+      const { clientX, clientY } = touch;
+      if (!drag && Math.hypot(clientX - start.clientX, clientY - start.clientY) <= 8) return;
       if (event.cancelable) event.preventDefault();
-    }
-    if (drag) {
-      drag.move(touch.clientY, touch.clientX);
-      drag.finish(true);
-    }
-  }, { passive: false });
+      try {
+        if (!drag) {
+          clearTimeout(timer);
+          closeMenu?.();
+          drag = startDrag(start);
+        }
+        drag.move(clientY, clientX);
+      } catch (error) {
+        cancel();
+        throw error;
+      }
+    }, { ...options, passive: false });
 
-  row.addEventListener('touchcancel', () => {
-    gesture?.drag?.finish(false);
-    reset();
-  });
+    document.addEventListener('touchend', event => {
+      const touch = changedTouch(event);
+      if (!touch) return;
+      cleanup();
+      if (drag || closeMenu) {
+        ignoreLongPressReleaseClick();
+        if (event.cancelable) event.preventDefault();
+      }
+      if (!drag) return;
+      let valid = false;
+      try {
+        drag.move(touch.clientY, touch.clientX);
+        valid = row.isConnected;
+      } finally {
+        drag.finish(valid);
+      }
+    }, { ...options, passive: false });
+
+    document.addEventListener('touchcancel', event => {
+      if (changedTouch(event) || !event.touches.length) cancel();
+    }, options);
+    document.addEventListener('touchstart', event => {
+      if (event.touches.length > 1) cancel();
+    }, { ...options, passive: true });
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden) cancel();
+    }, options);
+    window.addEventListener('pagehide', cancel, options);
+    window.addEventListener('blur', cancel, options);
+  }, { passive: true });
 }
 
 function bindItemLongPress(row, openMenu, startDrag, dragBeforeHold = false) {
