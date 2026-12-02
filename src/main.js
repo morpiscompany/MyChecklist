@@ -232,6 +232,7 @@ function startItemDrag(item, list, row, pointer) {
   let destination;
   let position;
   row.classList.add('item-dragging');
+  if (item.children.length && !collapsed.has(item.id)) toggleTreeNode(item, row);
 
   function clearTarget() {
     targetRow?.classList.remove('drop-before', 'drop-after', 'drop-child');
