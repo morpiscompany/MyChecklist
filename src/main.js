@@ -153,6 +153,14 @@ function animateNewItem(item) {
   );
 }
 
+document.addEventListener('click', event => {
+  const openMenu = document.querySelector('.context-menu');
+  if (!openMenu || openMenu.contains(event.target)) return;
+  openMenu.remove();
+  event.preventDefault();
+  event.stopImmediatePropagation();
+}, true);
+
 function openListMenu(list, header, pointer) {
   document.querySelector('.context-menu')?.remove();
   const menu = document.createElement('div');
