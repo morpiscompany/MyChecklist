@@ -38,24 +38,24 @@ list.items.forEach(n=>draw(n,tree,0,list));if (!tree.querySelector('.row')) {
 const collapsedLists = new Set();
 const treeHeightAnimations = new WeakMap();
 
-function toggleTreeNode(n, row) {
+function toggleTreeNode(n, row, immediate = false) {
   const group = row.parentElement.querySelector(':scope > .children-group');
   if (!group) return;
 
   const opening = collapsed.has(n.id);
   collapsed[opening ? 'delete' : 'add'](n.id);
   row.classList.toggle('expanded', opening);
-  animateDisclosure(group, opening);
+  animateDisclosure(group, opening, immediate);
 }
 
-function animateDisclosure(group, opening) {
+function animateDisclosure(group, opening, immediate = false) {
   const startHeight = group.getBoundingClientRect().height;
   treeHeightAnimations.get(group)?.cancel();
   treeHeightAnimations.delete(group);
   group.classList.toggle('collapsed', !opening);
   group.inert = !opening;
 
-  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  if (immediate || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
 
   const endHeight = opening ? group.getBoundingClientRect().height : 0;
   const animation = group.animate(
@@ -232,7 +232,15 @@ function startItemDrag(item, list, row, pointer) {
   let destination;
   let position;
   row.classList.add('item-dragging');
-  if (item.children.length && !collapsed.has(item.id)) toggleTreeNode(item, row);
+  const wasExpanded = item.children.length > 0 && !collapsed.has(item.id);
+  if (wasExpanded) {
+    toggleTreeNode(item, row, pointer.pointerType === 'touch');
+    preview.classList.remove('expanded');
+  }
+
+  function restoreOriginalBranch() {
+    if (wasExpanded && row.isConnected) toggleTreeNode(item, row);
+  }
 
   function clearTarget() {
     targetRow?.classList.remove('drop-before', 'drop-after', 'drop-child');
@@ -261,10 +269,16 @@ function startItemDrag(item, list, row, pointer) {
       clearTarget();
       preview.remove();
       row.classList.remove('item-dragging');
-      if (!commit || !target) return;
+      if (!commit || !target) {
+        restoreOriginalBranch();
+        return;
+      }
 
       const targetList = state.lists.find(entry => find(target.id, entry.items) === target);
-      if (!targetList) return;
+      if (!targetList) {
+        restoreOriginalBranch();
+        return;
+      }
       const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
       const previous = new Map();
       if (!reduceMotion) {
@@ -273,7 +287,11 @@ function startItemDrag(item, list, row, pointer) {
           previous.set(entry.dataset.itemId, entry.getBoundingClientRect());
         }
       }
-      if (!remove(item.id, list.items)) return;
+      if (!remove(item.id, list.items)) {
+        restoreOriginalBranch();
+        return;
+      }
+      if (wasExpanded) collapsed.delete(item.id);
       if (position === 'child') {
         target.children.push(item);
         collapsed.delete(target.id);
@@ -379,7 +397,7 @@ function bindItemTouchDrag(row, openMenu, startDrag) {
     if (event.touches.length !== 1 || event.target.closest('button')) return;
     reset();
     const touch = event.changedTouches[0];
-    const start = { identifier: touch.identifier, clientX: touch.clientX, clientY: touch.clientY };
+    const start = { identifier: touch.identifier, clientX: touch.clientX, clientY: touch.clientY, pointerType: 'touch' };
     gesture = {
       start,
       timer: setTimeout(() => {
