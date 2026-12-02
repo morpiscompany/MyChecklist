@@ -18,7 +18,7 @@ const toggleList = () => {
 };
 toggle.onclick = toggleList;
 const header = box.querySelector('.listhead');
-bindItemLongPress(header, pointer => openListMenu(list, header, pointer));
+bindItemLongPress(header, pointer => openListMenu(list, header, pointer), () => startListDrag(list, box));
 box.addEventListener('click', event => {
   if (event.target.closest('button, .listname, .list-content')) return;
   const onCardBorder = event.target === box;
@@ -214,9 +214,58 @@ function openListMenu(list, header, pointer) {
       }
     }
   }, options);
+  return close;
 }
 
-function bindItemLongPress(row, openMenu) {
+function startListDrag(list, card) {
+  const container = card.parentElement;
+  let pointerY;
+  let frame;
+  card.classList.add('list-dragging');
+
+  function placeCard() {
+    const next = [...container.children].find(other => {
+      if (other === card) return false;
+      const bounds = other.getBoundingClientRect();
+      return pointerY < bounds.top + bounds.height / 2;
+    });
+    if (card.nextElementSibling !== (next ?? null)) container.insertBefore(card, next ?? null);
+  }
+
+  function scrollNearEdge() {
+    const edge = 60;
+    if (pointerY < edge) window.scrollBy(0, -12);
+    else if (pointerY > window.innerHeight - edge) window.scrollBy(0, 12);
+    else {
+      frame = undefined;
+      return;
+    }
+    placeCard();
+    frame = requestAnimationFrame(scrollNearEdge);
+  }
+
+  return {
+    move(y) {
+      pointerY = y;
+      placeCard();
+      if (frame === undefined) frame = requestAnimationFrame(scrollNearEdge);
+    },
+    finish(commit) {
+      cancelAnimationFrame(frame);
+      card.classList.remove('list-dragging');
+      if (commit && card.isConnected) {
+        const index = [...container.children].indexOf(card);
+        const original = state.lists.indexOf(list);
+        if (original < 0) return;
+        state.lists.splice(original, 1);
+        state.lists.splice(index, 0, list);
+      }
+      render();
+    },
+  };
+}
+
+function bindItemLongPress(row, openMenu, startDrag) {
   let gesture;
   let opened = false;
   let clearClick;
@@ -231,6 +280,8 @@ function bindItemLongPress(row, openMenu) {
     const { pointerId, clientX, clientY } = event;
     const listeners = new AbortController();
     const options = { signal: listeners.signal };
+    let closeMenu;
+    let drag;
     const cancel = () => {
       clearTimeout(timer);
       listeners.abort();
@@ -242,23 +293,40 @@ function bindItemLongPress(row, openMenu) {
         return;
       }
       opened = true;
-      openMenu({ clientX, clientY });
+      closeMenu = openMenu({ clientX, clientY });
     }, 500);
     gesture = { cancel };
 
     window.addEventListener('pointermove', move => {
-      if (!opened && move.pointerId === pointerId &&
-          Math.hypot(move.clientX - clientX, move.clientY - clientY) > 8) cancel();
+      if (move.pointerId !== pointerId) return;
+      if (Math.hypot(move.clientX - clientX, move.clientY - clientY) <= 8 && !drag) return;
+      if (!opened) {
+        cancel();
+        return;
+      }
+      if (!startDrag) return;
+      if (!drag) {
+        closeMenu?.();
+        drag = startDrag();
+        row.setPointerCapture(pointerId);
+      }
+      drag.move(move.clientY);
     }, options);
     const finish = release => {
       if (release.pointerId !== pointerId) return;
       cancel();
       if (opened) clearClick = setTimeout(() => { opened = false; }, 450);
+      drag?.finish(release.type === 'pointerup');
     };
     window.addEventListener('pointerup', finish, options);
     window.addEventListener('pointercancel', finish, options);
-    window.addEventListener('scroll', cancel, { ...options, capture: true });
-    window.addEventListener('blur', cancel, options);
+    window.addEventListener('scroll', () => {
+      if (!drag) cancel();
+    }, { ...options, capture: true });
+    window.addEventListener('blur', () => {
+      cancel();
+      drag?.finish(false);
+    }, options);
   });
 
   row.addEventListener('dragstart', event => {
