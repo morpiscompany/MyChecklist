@@ -129,7 +129,7 @@ const toggleList = () => {
 };
 toggle.onclick = toggleList;
 const header = box.querySelector('.listhead');
-bindItemLongPress(header, pointer => openListMenu(list, header, pointer), () => startListDrag(list, box));
+bindItemLongPress(header, pointer => openListMenu(list, header, pointer), () => startListDrag(list, box), false, true);
 box.addEventListener('click', event => {
   if (event.target.closest('button, .listname, .list-content')) return;
   const onCardBorder = event.target === box;
@@ -664,14 +664,14 @@ function bindItemTouchDrag(row, openMenu, startDrag) {
   });
 }
 
-function bindItemLongPress(row, openMenu, startDrag, dragBeforeHold = false) {
-  if (dragBeforeHold) bindItemTouchDrag(row, openMenu, startDrag);
+function bindItemLongPress(row, openMenu, startDrag, dragBeforeHold = false, useTouchEvents = dragBeforeHold) {
+  if (useTouchEvents) bindItemTouchDrag(row, openMenu, startDrag);
   let gesture;
   let opened = false;
   let clearClick;
 
   row.addEventListener('pointerdown', event => {
-    if (!event.isPrimary || event.button !== 0 || (dragBeforeHold && event.pointerType === 'touch')) return;
+    if (!event.isPrimary || event.button !== 0 || (useTouchEvents && event.pointerType === 'touch')) return;
     gesture?.cancel();
     clearTimeout(clearClick);
     opened = false;
