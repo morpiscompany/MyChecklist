@@ -232,15 +232,8 @@ function startItemDrag(item, list, row, pointer) {
   preview.setAttribute('aria-hidden', 'true');
   preview.inert = true;
   preview.style.width = bounds.width + 'px';
-  const isTouchDrag = pointer.pointerType === 'touch';
   preview.style.transition = 'none';
-  if (isTouchDrag) {
-    preview.style.left = bounds.left + 'px';
-    preview.style.top = bounds.top + 'px';
-    preview.style.willChange = 'auto';
-  } else {
-    preview.style.transform = 'translate3d(' + bounds.left + 'px,' + bounds.top + 'px,0)';
-  }
+  preview.style.transform = 'translate3d(' + bounds.left + 'px,' + bounds.top + 'px,0)';
   document.body.append(preview);
   const offsetX = pointer.clientX - bounds.left;
   const offsetY = pointer.clientY - bounds.top;
@@ -265,13 +258,7 @@ function startItemDrag(item, list, row, pointer) {
 
   return {
     move(y, x) {
-      if (isTouchDrag) {
-        const maxLeft = Math.max(0, document.documentElement.clientWidth - bounds.width);
-        preview.style.left = Math.max(0, Math.min(maxLeft, x - offsetX)) + 'px';
-        preview.style.top = (y - offsetY) + 'px';
-      } else {
-        preview.style.transform = 'translate3d(' + (x - offsetX) + 'px,' + (y - offsetY) + 'px,0)';
-      }
+      preview.style.transform = 'translate3d(' + (x - offsetX) + 'px,' + (y - offsetY) + 'px,0)';
       clearTarget();
       const candidate = document.elementFromPoint(x, y)?.closest('.tree .row[data-item-id]');
       if (!candidate) return;
@@ -414,10 +401,9 @@ function ignoreLongPressReleaseClick() {
     listeners.abort();
   };
   const timeout = setTimeout(stop, 500);
-  document.addEventListener('pointerdown', stop, options);
   document.addEventListener('touchstart', stop, { ...options, passive: true });
   document.addEventListener('keydown', stop, options);
-  document.addEventListener('click', event => {
+  window.addEventListener('click', event => {
     event.preventDefault();
     event.stopImmediatePropagation();
     stop();
