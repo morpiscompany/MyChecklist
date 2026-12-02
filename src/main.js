@@ -95,6 +95,24 @@ document.addEventListener('visibilitychange', checkReminders);
 window.addEventListener('pageshow', checkReminders);
 setInterval(checkReminders, 15000);
 
+function updateParentCompletion(item, siblings, now) {
+  const completed = [];
+  for (let parent = parentOf(item.id, siblings); parent; parent = parentOf(parent.id, siblings)) {
+    if (parent.children.every(child => child.done)) {
+      if (!parent.done) {
+        parent.done = true;
+        parent.doneFromChildren = true;
+        if (parent.reminder) parent.reminder.checkedAt = now;
+        completed.push(parent);
+      }
+    } else if (parent.doneFromChildren) {
+      parent.done = false;
+      delete parent.doneFromChildren;
+    }
+  }
+  return completed;
+}
+
 function visible(n){return (!query||n.title.toLowerCase().includes(query.toLowerCase()))&&(filter==='all'||filter==='done'&&n.done||filter==='open'&&!n.done)}function render(){refreshReminders();const el=document.querySelector('#lists');el.innerHTML='';state.lists.forEach(list=>{const total=count(list.items),done=count(list.items,true),box=document.createElement('article');box.className='list';box.innerHTML=`<div class="listhead"><div class="list-heading"><button type="button" class="twisty list-toggle"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></button><div><div class="listname">${esc(list.name)}</div><div class="meta">${done} de ${total} concluídos${list.recurrence && list.recurrence !== 'Permanente' ? ' · ' + esc(list.recurrence) : ''}</div><div class="progress"><i style="width:${total?done/total*100:0}%"></i></div></div></div><button class="iconbtn" data-list="${list.id}" aria-label="Adicionar afazer"><svg viewBox="0 0 24 24"><path d="M5 12h14"/><path d="M12 5v14"/></svg></button></div><div class="children-group list-content"><div class="tree"></div></div>`;const tree=box.querySelector('.tree');const group=box.querySelector('.list-content');const toggle=box.querySelector('.list-toggle');
 const updateListToggle = opening => {
   toggle.setAttribute('aria-expanded', String(opening));
@@ -171,9 +189,15 @@ if (n.children.length) {
 }
 row.querySelector('.check').onclick=()=>{
   n.done=!n.done;
-  if (n.reminder && n.done) n.reminder.checkedAt = Date.now();
+  delete n.doneFromChildren;
+  const now = Date.now();
+  if (n.reminder && n.done) n.reminder.checkedAt = now;
+  const completed = updateParentCompletion(n, list.items, now);
+  if (n.done) completed.push(n);
   render();
-  if(n.done) document.querySelector('[data-item-id="' + CSS.escape(n.id) + '"] > .row')?.classList.add('just-completed');
+  for (const item of completed) {
+    document.querySelector('[data-item-id="' + CSS.escape(item.id) + '"] > .row')?.classList.add('just-completed');
+  }
 };row.querySelector('.rowmenu').onclick=e=>{e.stopPropagation();menu(n,list,e.currentTarget)};bindItemLongPress(row,()=>{const button=row.querySelector('.rowmenu');menu(n,list,button);const openedMenu=document.querySelector('.context-menu');return ()=>openedMenu?.remove()},pointer=>startItemDrag(n,list,row,pointer),true);wrap.append(row)}if(n.children.length){const group=document.createElement('div');group.className='children-group'+(collapsed.has(n.id)?' collapsed':'');group.inert=collapsed.has(n.id);n.children.forEach(c=>draw(c,group,depth+1,list));wrap.append(group)}parent.append(wrap)}
 const deleteDialog = document.querySelector('#deleteItemDialog');
 const undoNotice = document.querySelector('#deleteUndo');
