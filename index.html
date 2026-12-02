@@ -73,6 +73,8 @@ input:not([type=file]),textarea{-webkit-user-select:text;user-select:text}
 .listhead{touch-action:none}
 .list-dragging{position:relative;z-index:1;outline:2px solid #548fec;outline-offset:2px;box-shadow:0 12px 28px #0004;cursor:grabbing}
 .list-dragging .listhead{cursor:grabbing}
+.row{touch-action:none}
+.row.item-dragging{opacity:.65;outline:2px solid #548fec;outline-offset:-2px;cursor:grabbing}
 </style></head><body><script>
 if (document.documentElement.dataset.initialTheme === 'dark') {
   document.body.classList.add('dark');
@@ -87,4 +89,4 @@ if (document.documentElement.dataset.initialTheme === 'dark') {
 </form>
 </dialog>
 <div id="deleteUndo" hidden><span role="status"></span><button type="button">Desfazer</button></div>
-<script type="module" src="./src/main.js?v=26"></script></body></html>
+<script type="module" src="./src/main.js?v=27"></script></body></html>
