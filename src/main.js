@@ -483,65 +483,124 @@ function openListMenu(list, header, pointer) {
 function startItemDrag(item, list, row, pointer) {
   const bounds = row.getBoundingClientRect();
   const preview = row.cloneNode(true);
-  preview.classList.add('item-drag-preview');
-  if (pointer.pointerType === 'mouse') preview.classList.add('desktop-drag-preview');
-  preview.setAttribute('aria-hidden', 'true');
-  preview.inert = true;
-  preview.style.width = bounds.width + 'px';
-  if (pointer.pointerType === 'touch') {
-    preview.style.transition = 'none';
-    preview.style.transform = 'translate3d(' + bounds.left + 'px,' + bounds.top + 'px,0)';
-  }
-  document.body.append(preview);
+  const source = row.parentElement;
+  const slot = document.createElement('div');
+  const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const offsetX = pointer.clientX - bounds.left;
   const offsetY = pointer.clientY - bounds.top;
+  const wasExpanded = item.children.length > 0 && !collapsed.has(item.id);
+  const previousMinHeight = document.body.style.minHeight;
+  const animations = new Map();
+  const rows = [...document.querySelectorAll('.list-content:not(.collapsed) .node-wrap > .row')]
+    .filter(entry => !entry.closest('.children-group.collapsed') && !source.contains(entry));
   let targetRow;
   let destination;
   let position;
+  let lastX, lastY, lastScrollY;
+
+  preview.classList.add('item-drag-preview');
+  preview.setAttribute('aria-hidden', 'true');
+  preview.inert = true;
+  preview.style.width = bounds.width + 'px';
+  preview.style.transform = 'translate3d(' + bounds.left + 'px,' + bounds.top + 'px,0)';
+  document.body.append(preview);
+
+  slot.className = 'item-drop-slot';
+  slot.setAttribute('aria-hidden', 'true');
+  slot.style.height = bounds.height + 'px';
+  source.before(slot);
   row.classList.add('item-dragging');
-  const wasExpanded = item.children.length > 0 && !collapsed.has(item.id);
-  const keepPageHeight = wasExpanded && pointer.pointerType === 'touch';
-  const previousMinHeight = document.body.style.minHeight;
-  if (keepPageHeight) {
+  source.classList.add('item-drag-source');
+  if (pointer.pointerType === 'touch') {
     document.body.style.minHeight = document.body.getBoundingClientRect().height + 'px';
   }
   if (wasExpanded) {
-    toggleTreeNode(item, row, pointer.pointerType === 'touch', true);
+    toggleTreeNode(item, row, true, true);
     preview.classList.remove('expanded');
   }
 
-  function restoreOriginalBranch() {
-    if (wasExpanded && row.isConnected) toggleTreeNode(item, row, false, true);
-  }
+  function updateTarget(candidate, node, nextPosition) {
+    if (candidate === targetRow && nextPosition === position) return;
+    const before = reduceMotion ? [] : rows.map(entry => entry.getBoundingClientRect().top);
+    for (const animation of animations.values()) animation.cancel();
+    animations.clear();
 
-  function clearTarget() {
-    targetRow?.classList.remove('drop-before', 'drop-after', 'drop-child');
-    targetRow = destination = undefined;
+    targetRow?.classList.remove('drop-child');
+    targetRow = candidate;
+    destination = node;
+    position = nextPosition;
+    if (position === 'child') {
+      slot.remove();
+      targetRow.classList.add('drop-child');
+    } else if (position === 'before') {
+      targetRow.parentElement.before(slot);
+    } else if (position === 'after') {
+      targetRow.parentElement.after(slot);
+    } else {
+      source.before(slot);
+    }
+
+    if (reduceMotion) return;
+    const offsets = rows.map((entry, index) => before[index] - entry.getBoundingClientRect().top);
+    rows.forEach((entry, index) => {
+      const y = offsets[index];
+      if (Math.abs(y) < .5) return;
+      const animation = entry.animate([{ translate: '0 ' + y + 'px' }, { translate: 'none' }],
+        { duration: 160, easing: 'cubic-bezier(.25,1,.5,1)' });
+      animations.set(entry, animation);
+      animation.onfinish = () => {
+        if (animations.get(entry) === animation) animations.delete(entry);
+      };
+    });
   }
 
   return {
     move(y, x) {
+      if (x === lastX && y === lastY && window.scrollY === lastScrollY) return;
+      lastX = x;
+      lastY = y;
+      lastScrollY = window.scrollY;
       preview.style.transform = 'translate3d(' + (x - offsetX) + 'px,' + (y - offsetY) + 'px,0)';
-      clearTarget();
-      const candidate = document.elementFromPoint(x, y)?.closest('.tree .row[data-item-id]');
-      if (!candidate) return;
-      const node = find(candidate.dataset.itemId);
-      if (!node || node === item || find(node.id, item.children)) return;
-      const bounds = candidate.getBoundingClientRect();
-      const ratio = (y - bounds.top) / bounds.height;
-      position = ratio < .3 ? 'before' : ratio > .7 ? 'after' : 'child';
-      targetRow = candidate;
-      destination = node;
-      targetRow.classList.add('drop-' + position);
+      const gap = slot.getBoundingClientRect();
+      if (x < gap.left || x >= gap.right || y < gap.top || y >= gap.bottom) {
+        const candidate = rows.find(entry => {
+          const bounds = entry.parentElement.getBoundingClientRect();
+          return x >= bounds.left && x < bounds.right && y >= bounds.top && y < bounds.top + entry.offsetHeight;
+        });
+        const node = candidate && find(candidate.dataset.itemId);
+        if (!node) {
+          updateTarget();
+        } else {
+          const ratio = (y - candidate.parentElement.getBoundingClientRect().top) / candidate.offsetHeight;
+          const sameTarget = candidate === targetRow;
+          const beforeEdge = sameTarget && position === 'before' ? .34 : .3;
+          const afterEdge = sameTarget && position === 'after' ? .66 : .7;
+          const nextPosition = ratio < beforeEdge ? 'before' : ratio > afterEdge ? 'after' : 'child';
+          updateTarget(candidate, node, nextPosition);
+        }
+      }
+      if (!destination) return;
       if (y < 60) window.scrollBy(0, -12);
       else if (y > window.innerHeight - 60) window.scrollBy(0, 12);
     },
     finish(commit) {
       const target = destination;
-      clearTarget();
+      const previous = new Map();
+      if (!reduceMotion) {
+        for (const entry of rows) previous.set(entry.dataset.itemId, entry.getBoundingClientRect());
+        previous.set(item.id, preview.getBoundingClientRect());
+      }
+      for (const animation of animations.values()) animation.cancel();
+      targetRow?.classList.remove('drop-child');
       preview.remove();
+      slot.remove();
       row.classList.remove('item-dragging');
-      if (keepPageHeight) document.body.style.minHeight = previousMinHeight;
+      source.classList.remove('item-drag-source');
+      document.body.style.minHeight = previousMinHeight;
+
+      const restoreOriginalBranch = () => {
+        if (wasExpanded && row.isConnected) toggleTreeNode(item, row, false, true);
+      };
       if (!commit || !target) {
         restoreOriginalBranch();
         return;
@@ -551,14 +610,6 @@ function startItemDrag(item, list, row, pointer) {
       if (!targetList) {
         restoreOriginalBranch();
         return;
-      }
-      const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
-      const previous = new Map();
-      if (!reduceMotion) {
-        for (const entry of document.querySelectorAll('.list-content:not(.collapsed) .node-wrap > .row')) {
-          if (entry.closest('.children-group.collapsed')) continue;
-          previous.set(entry.dataset.itemId, entry.getBoundingClientRect());
-        }
       }
       if (!remove(item.id, list.items)) {
         restoreOriginalBranch();
@@ -582,9 +633,13 @@ function startItemDrag(item, list, row, pointer) {
         const before = previous.get(entry.dataset.itemId);
         if (!before) continue;
         const after = entry.getBoundingClientRect();
+        const isMovedItem = entry.dataset.itemId === item.id;
+        const x = isMovedItem ? before.left - after.left : 0;
         const y = before.top - after.top;
-        if (y) entry.animate([{ transform: 'translateY(' + y + 'px)' }, { transform: 'none' }],
-          { duration: 220, easing: 'cubic-bezier(.25,1,.5,1)' });
+        if (x || y || isMovedItem) entry.animate([
+          { translate: x + 'px ' + y + 'px', opacity: isMovedItem ? .82 : 1 },
+          { translate: 'none', opacity: 1 },
+        ], { duration: 200, easing: 'cubic-bezier(.25,1,.5,1)' });
       }
     },
   };
