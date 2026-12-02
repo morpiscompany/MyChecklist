@@ -69,7 +69,7 @@ function animateDisclosure(group, opening) {
     }
   };
 }
-function draw(n,parent,depth,list){const wrap=document.createElement('div');wrap.className='node-wrap';wrap.dataset.itemId=n.id;if(visible(n)){const row=document.createElement('div');row.className='row'+(n.children.length&&!collapsed.has(n.id)?' expanded':'');row.innerHTML=`<span class="indent" style="--indent:${depth*22}px"></span><button class="twisty" aria-label="Expandir ou recolher">${n.children.length?'<svg viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"/></svg>':''}</button><button class="check ${n.done?'done':''}" aria-label="Concluir item" aria-pressed="${n.done}"><svg viewBox="0 0 24 24" aria-hidden="true"><path pathLength="1" d="M4 12l5 5 11-11"/></svg></button><span class="label ${n.done?'done':''}"><span>${esc(n.title)}</span></span><button class="rowmenu">⋯</button>`;row.querySelector('.twisty').onclick=e=>{e.stopPropagation();toggleTreeNode(n,row)};row.querySelector('.check').onclick=()=>{
+function draw(n,parent,depth,list){const wrap=document.createElement('div');wrap.className='node-wrap';wrap.dataset.itemId=n.id;if(visible(n)){const row=document.createElement('div');row.dataset.itemId=n.id;row.className='row'+(n.children.length&&!collapsed.has(n.id)?' expanded':'');row.innerHTML=`<span class="indent" style="--indent:${depth*22}px"></span><button class="twisty" aria-label="Expandir ou recolher">${n.children.length?'<svg viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"/></svg>':''}</button><button class="check ${n.done?'done':''}" aria-label="Concluir item" aria-pressed="${n.done}"><svg viewBox="0 0 24 24" aria-hidden="true"><path pathLength="1" d="M4 12l5 5 11-11"/></svg></button><span class="label ${n.done?'done':''}"><span>${esc(n.title)}</span></span><button class="rowmenu">⋯</button>`;row.querySelector('.twisty').onclick=e=>{e.stopPropagation();toggleTreeNode(n,row)};row.querySelector('.check').onclick=()=>{
   n.done=!n.done;
   render();
   if(n.done) document.querySelector('[data-item-id="' + CSS.escape(n.id) + '"] > .row')?.classList.add('just-completed');
@@ -241,9 +241,9 @@ function startItemDrag(item, list, row, pointer) {
     move(y, x) {
       preview.style.transform = 'translate3d(' + (x - offsetX) + 'px,' + (y - offsetY) + 'px,0)';
       clearTarget();
-      const candidate = document.elementFromPoint(x, y)?.closest('.row');
+      const candidate = document.elementFromPoint(x, y)?.closest('.tree .row[data-item-id]');
       if (!candidate) return;
-      const node = find(candidate.parentElement.dataset.itemId);
+      const node = find(candidate.dataset.itemId);
       if (!node || node === item || find(node.id, item.children)) return;
       const bounds = candidate.getBoundingClientRect();
       const ratio = (y - bounds.top) / bounds.height;
@@ -268,7 +268,7 @@ function startItemDrag(item, list, row, pointer) {
       if (!reduceMotion) {
         for (const entry of document.querySelectorAll('.list-content:not(.collapsed) .node-wrap > .row')) {
           if (entry.closest('.children-group.collapsed')) continue;
-          previous.set(entry.parentElement.dataset.itemId, entry.getBoundingClientRect());
+          previous.set(entry.dataset.itemId, entry.getBoundingClientRect());
         }
       }
       if (!remove(item.id, list.items)) return;
@@ -284,7 +284,7 @@ function startItemDrag(item, list, row, pointer) {
       if (reduceMotion) return;
       for (const entry of document.querySelectorAll('.list-content:not(.collapsed) .node-wrap > .row')) {
         if (entry.closest('.children-group.collapsed')) continue;
-        const before = previous.get(entry.parentElement.dataset.itemId);
+        const before = previous.get(entry.dataset.itemId);
         if (!before) continue;
         const after = entry.getBoundingClientRect();
         const y = before.top - after.top;
@@ -409,7 +409,7 @@ function bindItemLongPress(row, openMenu, startDrag, dragBeforeHold = false) {
         closeMenu?.();
         opened = true;
         drag = startDrag({ clientX, clientY });
-        row.setPointerCapture(pointerId);
+        if (!dragBeforeHold) row.setPointerCapture(pointerId);
       }
       drag.move(move.clientY, move.clientX);
     }, options);
@@ -417,6 +417,9 @@ function bindItemLongPress(row, openMenu, startDrag, dragBeforeHold = false) {
       if (release.pointerId !== pointerId) return;
       cancel();
       if (opened) clearClick = setTimeout(() => { opened = false; }, 450);
+      if (drag && dragBeforeHold && release.type === 'pointerup') {
+        drag.move(release.clientY, release.clientX);
+      }
       drag?.finish(release.type === 'pointerup');
     };
     window.addEventListener('pointerup', finish, options);
