@@ -223,13 +223,34 @@ function startListDrag(list, card) {
   let frame;
   card.classList.add('list-dragging');
 
+  const slideAnimations = new WeakMap();
+  const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
   function placeCard() {
-    const next = [...container.children].find(other => {
+    const cards = [...container.children];
+    const next = cards.find(other => {
       if (other === card) return false;
       const bounds = other.getBoundingClientRect();
-      return pointerY < bounds.top + bounds.height / 2;
+      const transform = slideAnimations.has(other) ? getComputedStyle(other).transform : 'none';
+      const animatedOffset = transform === 'none' ? 0 : new DOMMatrixReadOnly(transform).m42;
+      return pointerY < bounds.top - animatedOffset + bounds.height / 2;
+    }) ?? null;
+    if (card.nextElementSibling === next) return;
+
+    const previousTops = reduceMotion ? [] : cards.map(other => other.getBoundingClientRect().top);
+    container.insertBefore(card, next);
+    if (reduceMotion) return;
+
+    for (const other of cards) slideAnimations.get(other)?.cancel();
+    const offsets = cards.map((other, index) => previousTops[index] - other.getBoundingClientRect().top);
+    cards.forEach((other, index) => {
+      const offset = offsets[index];
+      if (!offset) return;
+      slideAnimations.set(other, other.animate(
+        [{ transform: 'translateY(' + offset + 'px)' }, { transform: 'translateY(0)' }],
+        { duration: 220, easing: 'cubic-bezier(.25,1,.5,1)' }
+      ));
     });
-    if (card.nextElementSibling !== (next ?? null)) container.insertBefore(card, next ?? null);
   }
 
   function scrollNearEdge() {
