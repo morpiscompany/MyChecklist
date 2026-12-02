@@ -69,11 +69,11 @@ function animateDisclosure(group, opening) {
     }
   };
 }
-function draw(n,parent,depth,list){const wrap=document.createElement('div');wrap.className='node-wrap';wrap.dataset.itemId=n.id;if(visible(n)){const row=document.createElement('div');row.className='row'+(n.children.length&&!collapsed.has(n.id)?' expanded':'');row.draggable=true;row.innerHTML=`<span class="indent" style="--indent:${depth*22}px"></span><button class="twisty" aria-label="Expandir ou recolher">${n.children.length?'<svg viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"/></svg>':''}</button><button class="check ${n.done?'done':''}" aria-label="Concluir item" aria-pressed="${n.done}"><svg viewBox="0 0 24 24" aria-hidden="true"><path pathLength="1" d="M4 12l5 5 11-11"/></svg></button><span class="label ${n.done?'done':''}"><span>${esc(n.title)}</span></span><button class="rowmenu">⋯</button>`;row.querySelector('.twisty').onclick=e=>{e.stopPropagation();toggleTreeNode(n,row)};row.querySelector('.check').onclick=()=>{
+function draw(n,parent,depth,list){const wrap=document.createElement('div');wrap.className='node-wrap';wrap.dataset.itemId=n.id;if(visible(n)){const row=document.createElement('div');row.className='row'+(n.children.length&&!collapsed.has(n.id)?' expanded':'');row.innerHTML=`<span class="indent" style="--indent:${depth*22}px"></span><button class="twisty" aria-label="Expandir ou recolher">${n.children.length?'<svg viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"/></svg>':''}</button><button class="check ${n.done?'done':''}" aria-label="Concluir item" aria-pressed="${n.done}"><svg viewBox="0 0 24 24" aria-hidden="true"><path pathLength="1" d="M4 12l5 5 11-11"/></svg></button><span class="label ${n.done?'done':''}"><span>${esc(n.title)}</span></span><button class="rowmenu">⋯</button>`;row.querySelector('.twisty').onclick=e=>{e.stopPropagation();toggleTreeNode(n,row)};row.querySelector('.check').onclick=()=>{
   n.done=!n.done;
   render();
   if(n.done) document.querySelector('[data-item-id="' + CSS.escape(n.id) + '"] > .row')?.classList.add('just-completed');
-};row.querySelector('.rowmenu').onclick=e=>{e.stopPropagation();menu(n,list,e.currentTarget)};bindItemLongPress(row,()=>menu(n,list,row.querySelector('.rowmenu')));wrap.append(row)}if(n.children.length){const group=document.createElement('div');group.className='children-group'+(collapsed.has(n.id)?' collapsed':'');group.inert=collapsed.has(n.id);n.children.forEach(c=>draw(c,group,depth+1,list));wrap.append(group)}parent.append(wrap)}
+};row.querySelector('.rowmenu').onclick=e=>{e.stopPropagation();menu(n,list,e.currentTarget)};bindItemLongPress(row,()=>{const button=row.querySelector('.rowmenu');menu(n,list,button);const openedMenu=document.querySelector('.context-menu');return ()=>openedMenu?.remove()},()=>startItemDrag(n,list,row));wrap.append(row)}if(n.children.length){const group=document.createElement('div');group.className='children-group'+(collapsed.has(n.id)?' collapsed':'');group.inert=collapsed.has(n.id);n.children.forEach(c=>draw(c,group,depth+1,list));wrap.append(group)}parent.append(wrap)}
 const deleteDialog = document.querySelector('#deleteItemDialog');
 const undoNotice = document.querySelector('#deleteUndo');
 let undoTimer;
@@ -217,6 +217,73 @@ function openListMenu(list, header, pointer) {
   return close;
 }
 
+function startItemDrag(item, list, row) {
+  let targetRow;
+  let destination;
+  let position;
+  row.classList.add('item-dragging');
+
+  function clearTarget() {
+    targetRow?.classList.remove('drop-before', 'drop-after', 'drop-child');
+    targetRow = destination = undefined;
+  }
+
+  return {
+    move(y, x) {
+      clearTarget();
+      const candidate = document.elementFromPoint(x, y)?.closest('.row');
+      if (!candidate) return;
+      const node = find(candidate.parentElement.dataset.itemId);
+      if (!node || node === item || find(node.id, item.children)) return;
+      const bounds = candidate.getBoundingClientRect();
+      const ratio = (y - bounds.top) / bounds.height;
+      position = ratio < .3 ? 'before' : ratio > .7 ? 'after' : 'child';
+      targetRow = candidate;
+      destination = node;
+      targetRow.classList.add('drop-' + position);
+      if (y < 60) window.scrollBy(0, -12);
+      else if (y > window.innerHeight - 60) window.scrollBy(0, 12);
+    },
+    finish(commit) {
+      const target = destination;
+      clearTarget();
+      row.classList.remove('item-dragging');
+      if (!commit || !target) return;
+
+      const targetList = state.lists.find(entry => find(target.id, entry.items) === target);
+      if (!targetList) return;
+      const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
+      const previous = new Map();
+      if (!reduceMotion) {
+        for (const entry of document.querySelectorAll('.list-content:not(.collapsed) .node-wrap > .row')) {
+          if (entry.closest('.children-group.collapsed')) continue;
+          previous.set(entry.parentElement.dataset.itemId, entry.getBoundingClientRect());
+        }
+      }
+      if (!remove(item.id, list.items)) return;
+      if (position === 'child') {
+        target.children.push(item);
+        collapsed.delete(target.id);
+      } else {
+        const parent = parentOf(target.id, targetList.items);
+        const siblings = parent ? parent.children : targetList.items;
+        siblings.splice(siblings.indexOf(target) + (position === 'after' ? 1 : 0), 0, item);
+      }
+      render();
+      if (reduceMotion) return;
+      for (const entry of document.querySelectorAll('.list-content:not(.collapsed) .node-wrap > .row')) {
+        if (entry.closest('.children-group.collapsed')) continue;
+        const before = previous.get(entry.parentElement.dataset.itemId);
+        if (!before) continue;
+        const after = entry.getBoundingClientRect();
+        const y = before.top - after.top;
+        if (y) entry.animate([{ transform: 'translateY(' + y + 'px)' }, { transform: 'none' }],
+          { duration: 220, easing: 'cubic-bezier(.25,1,.5,1)' });
+      }
+    },
+  };
+}
+
 function startListDrag(list, card) {
   const container = card.parentElement;
   let pointerY;
@@ -331,7 +398,7 @@ function bindItemLongPress(row, openMenu, startDrag) {
         drag = startDrag();
         row.setPointerCapture(pointerId);
       }
-      drag.move(move.clientY);
+      drag.move(move.clientY, move.clientX);
     }, options);
     const finish = release => {
       if (release.pointerId !== pointerId) return;
