@@ -581,6 +581,7 @@ function bindItemTouchDrag(row, openMenu, startDrag) {
       start,
       timer: setTimeout(() => {
         if (row.isConnected) {
+          gesture.readyToDrag = true;
           gesture.closeMenu = openMenu(start);
           itemMenuAwaitingTouch = document.querySelector('.context-menu');
         }
@@ -598,7 +599,12 @@ function bindItemTouchDrag(row, openMenu, startDrag) {
     const touch = Array.from(event.changedTouches).find(entry => entry.identifier === gesture.start.identifier);
     if (!touch) return;
     const { clientX, clientY } = touch;
-    if (!gesture.drag && Math.hypot(clientX - gesture.start.clientX, clientY - gesture.start.clientY) <= (gesture.closeMenu ? menuDismissDistance : 8)) return;
+    const distance = Math.hypot(clientX - gesture.start.clientX, clientY - gesture.start.clientY);
+    if (!gesture.readyToDrag) {
+      if (distance > 8) reset();
+      return;
+    }
+    if (!gesture.drag && distance <= menuDismissDistance) return;
     if (event.cancelable) event.preventDefault();
     if (!gesture.drag) {
       clearTimeout(gesture.timer);
