@@ -271,6 +271,10 @@ function startItemDrag(item, list, row, pointer) {
   let position;
   row.classList.add('item-dragging');
   const wasExpanded = item.children.length > 0 && !collapsed.has(item.id);
+  const heldGroup = wasExpanded && pointer.pointerType === 'touch'
+    ? row.parentElement.querySelector(':scope > .children-group')
+    : null;
+  if (heldGroup) heldGroup.style.height = heldGroup.getBoundingClientRect().height + 'px';
   if (wasExpanded) {
     toggleTreeNode(item, row, pointer.pointerType === 'touch');
     preview.classList.remove('expanded');
@@ -307,6 +311,7 @@ function startItemDrag(item, list, row, pointer) {
       clearTarget();
       preview.remove();
       row.classList.remove('item-dragging');
+      if (heldGroup) heldGroup.style.removeProperty('height');
       if (!commit || !target) {
         restoreOriginalBranch();
         return;
