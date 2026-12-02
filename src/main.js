@@ -212,13 +212,17 @@ const updateListToggle = opening => {
   toggle.setAttribute('aria-expanded', String(opening));
   toggle.setAttribute('aria-label', (opening ? 'Recolher lista: ' : 'Expandir lista: ') + list.name);
 };
-updateListToggle(!collapsedLists.has(list.id));
-group.classList.toggle('collapsed', collapsedLists.has(list.id));
-group.inert = collapsedLists.has(list.id);
+list.items.forEach(n => draw(n, tree, 0, list));
+const listCollapsed = collapsedLists.has(list.id) && !(query && tree.querySelector('.row'));
+updateListToggle(!listCollapsed);
+group.classList.toggle('collapsed', listCollapsed);
+group.inert = listCollapsed;
 const toggleList = () => {
-  const opening = collapsedLists.has(list.id);
-  collapsedLists[opening ? 'delete' : 'add'](list.id);
-  saveDisclosure();
+  const opening = group.classList.contains('collapsed');
+  if (!query) {
+    collapsedLists[opening ? 'delete' : 'add'](list.id);
+    saveDisclosure();
+  }
   updateListToggle(opening);
   animateDisclosure(group, opening);
 };
@@ -232,7 +236,7 @@ box.addEventListener('click', event => {
   if (!header.contains(event.target) && !(onCardBorder && (listIsCollapsed || event.clientY < header.getBoundingClientRect().bottom))) return;
   toggleList();
 });
-list.items.forEach(n=>draw(n,tree,0,list));if (!tree.querySelector('.row')) {
+if (!tree.querySelector('.row')) {
   const message = document.createElement('div');
   message.className = 'empty';
   if (!total) message.textContent = 'Esta lista ainda está vazia. Toque em + para adicionar o primeiro item.';
@@ -248,9 +252,9 @@ function toggleTreeNode(n, row, immediate = false, temporary = false) {
   const group = row.parentElement.querySelector(':scope > .children-group');
   if (!group) return;
 
-  const opening = collapsed.has(n.id);
-  collapsed[opening ? 'delete' : 'add'](n.id);
-  if (!temporary) {
+  const opening = group.classList.contains('collapsed');
+  if (!temporary && !query) {
+    collapsed[opening ? 'delete' : 'add'](n.id);
     savedCollapsedItems[opening ? 'delete' : 'add'](n.id);
     saveDisclosure();
   }
@@ -306,7 +310,7 @@ row.querySelector('.check').onclick=()=>{
   for (const item of completed) {
     document.querySelector('[data-item-id="' + CSS.escape(item.id) + '"] > .row')?.classList.add('just-completed');
   }
-};row.querySelector('.rowmenu').onclick=e=>{e.stopPropagation();menu(n,list,e.currentTarget)};bindItemLongPress(row,()=>{const button=row.querySelector('.rowmenu');menu(n,list,button);const openedMenu=document.querySelector('.context-menu');return ()=>openedMenu?.remove()},pointer=>startItemDrag(n,list,row,pointer),true);wrap.append(row)}if(n.children.length){const group=document.createElement('div');group.className='children-group'+(collapsed.has(n.id)?' collapsed':'');group.inert=collapsed.has(n.id);n.children.forEach(c=>draw(c,group,depth+1,list));wrap.append(group)}parent.append(wrap)}
+};row.querySelector('.rowmenu').onclick=e=>{e.stopPropagation();menu(n,list,e.currentTarget)};bindItemLongPress(row,()=>{const button=row.querySelector('.rowmenu');menu(n,list,button);const openedMenu=document.querySelector('.context-menu');return ()=>openedMenu?.remove()},pointer=>startItemDrag(n,list,row,pointer),true);wrap.append(row)}if(n.children.length){const group=document.createElement('div');group.className='children-group';n.children.forEach(c=>draw(c,group,depth+1,list));const closed=collapsed.has(n.id)&&!(query&&group.querySelector('.row'));group.classList.toggle('collapsed',closed);group.inert=closed;wrap.querySelector(':scope > .row')?.classList.toggle('expanded',!closed);wrap.append(group)}parent.append(wrap)}
 const deleteDialog = document.querySelector('#deleteItemDialog');
 const undoNotice = document.querySelector('#deleteUndo');
 let undoTimer;
@@ -531,7 +535,7 @@ function startItemDrag(item, list, row, pointer) {
   const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const offsetX = pointer.clientX - bounds.left;
   const offsetY = pointer.clientY - bounds.top;
-  const wasExpanded = item.children.length > 0 && !collapsed.has(item.id);
+  const wasExpanded = row.classList.contains('expanded');
   const touchDrag = pointer.pointerType === 'touch';
   const previousMinHeight = document.body.style.minHeight;
   const animations = new Map();
@@ -678,7 +682,6 @@ function startItemDrag(item, list, row, pointer) {
         restoreOriginalBranch();
         return;
       }
-      if (wasExpanded) collapsed.delete(item.id);
       if (position === 'child') {
         target.children.push(item);
         collapsed.delete(target.id);
