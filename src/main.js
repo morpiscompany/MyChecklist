@@ -73,7 +73,7 @@ function draw(n,parent,depth,list){const wrap=document.createElement('div');wrap
   n.done=!n.done;
   render();
   if(n.done) document.querySelector('[data-item-id="' + CSS.escape(n.id) + '"] > .row')?.classList.add('just-completed');
-};row.querySelector('.rowmenu').onclick=e=>{e.stopPropagation();menu(n,list,e.currentTarget)};bindItemLongPress(row,()=>menu(n,list,row.querySelector('.rowmenu')),pointer=>startItemDrag(n,list,row,pointer),true);wrap.append(row)}if(n.children.length){const group=document.createElement('div');group.className='children-group'+(collapsed.has(n.id)?' collapsed':'');group.inert=collapsed.has(n.id);n.children.forEach(c=>draw(c,group,depth+1,list));wrap.append(group)}parent.append(wrap)}
+};row.querySelector('.rowmenu').onclick=e=>{e.stopPropagation();menu(n,list,e.currentTarget)};bindItemLongPress(row,()=>{const button=row.querySelector('.rowmenu');menu(n,list,button);const openedMenu=document.querySelector('.context-menu');return ()=>openedMenu?.remove()},pointer=>startItemDrag(n,list,row,pointer),true);wrap.append(row)}if(n.children.length){const group=document.createElement('div');group.className='children-group'+(collapsed.has(n.id)?' collapsed':'');group.inert=collapsed.has(n.id);n.children.forEach(c=>draw(c,group,depth+1,list));wrap.append(group)}parent.append(wrap)}
 const deleteDialog = document.querySelector('#deleteItemDialog');
 const undoNotice = document.querySelector('#deleteUndo');
 let undoTimer;
@@ -579,63 +579,29 @@ function bindItemLongPress(row, openMenu, startDrag, dragBeforeHold = false) {
   }, true);
 }
 
-let activeItemMenu;
+const itemMenusByTrigger = new WeakMap();
 
-function menu(item, list, anchor) {
-  const sameTrigger = activeItemMenu?.anchor === anchor && activeItemMenu.element.isConnected;
-  activeItemMenu?.close();
-  if (sameTrigger) return;
-  document.querySelector('.context-menu')?.remove();
-
-  const element = document.createElement('div');
-  element.className = 'context-menu';
-  element.innerHTML = '<button data-action="edit">Editar</button><button data-action="sub">Adicionar Subitem</button><button data-action="dup">Duplicar</button><button data-action="del" class="danger">Excluir</button>';
-  document.body.append(element);
-  const bounds = anchor.getBoundingClientRect();
-  element.style.left = Math.max(8, Math.min(bounds.right - element.offsetWidth, window.innerWidth - element.offsetWidth - 8)) + 'px';
-  element.style.top = Math.max(8, Math.min(bounds.bottom + 6, window.innerHeight - element.offsetHeight - 8)) + 'px';
-
-  const listeners = new AbortController();
-  const options = { signal: listeners.signal };
-  const close = () => {
-    listeners.abort();
-    element.remove();
-    if (activeItemMenu?.element === element) activeItemMenu = undefined;
-  };
-  activeItemMenu = { anchor, element, close };
-  document.addEventListener('pointerdown', event => {
-    if (!element.contains(event.target) && !anchor.contains(event.target)) close();
-  }, options);
-  document.addEventListener('keydown', event => {
-    if (event.key === 'Escape') close();
-  }, options);
-  element.addEventListener('click', event => {
-    const action = event.target.closest('[data-action]')?.dataset.action;
-    if (!action) return;
-    close();
-    if (action === 'edit') {
-      openNameDialog({
-        label: 'Editar item',
-        heading: 'Alterar nome do item',
-        button: 'Salvar',
-        example: 'Ex.: Comprar frutas',
-        value: item.title,
-        accept(name) {
-          item.title = name;
-          render();
-        },
-      });
-    } else if (action === 'sub') {
-      requestItemName(list, item);
-    } else if (action === 'dup') {
-      list.items.push({ ...structuredClone(item), id: uid() });
+function menu(n,list,anchor){
+  const previousMenu = document.querySelector('.context-menu');
+  previousMenu?.remove();
+  if (previousMenu && itemMenusByTrigger.get(anchor) === previousMenu) return;
+  const m=document.createElement('div');
+  itemMenusByTrigger.set(anchor, m);
+  m.className='context-menu';m.innerHTML='<button data-action="edit">Editar</button><button data-action="sub">Adicionar Subitem</button><button data-action="dup">Duplicar</button><button data-action="del" class="danger">Excluir</button>';document.body.append(m);const r=anchor.getBoundingClientRect();m.style.left=Math.max(8,r.right-180)+'px';m.style.top=(r.bottom+6)+'px';m.onclick=e=>{const act=e.target.dataset.action;if(!act)return;if(act==='edit'){
+  m.remove();
+  openNameDialog({
+    label: 'Editar item',
+    heading: 'Alterar nome do item',
+    button: 'Salvar',
+    example: 'Ex.: Comprar frutas',
+    value: n.title,
+    accept(name) {
+      n.title = name;
       render();
-    } else if (action === 'del') {
-      deleteItem(item, list, anchor);
-    }
-  }, options);
-  return close;
-}
+    },
+  });
+  return;
+} else if(act==='sub'){m.remove();requestItemName(list,n);return}else if(act==='dup'){list.items.push({...structuredClone(n),id:uid()})}else if(act==='del'){m.remove();deleteItem(n,list,anchor);return}m.remove();render()};setTimeout(()=>{const close=e=>{if(!m.contains(e.target)){m.remove();document.removeEventListener('click',close)}};document.addEventListener('click',close);document.addEventListener('keydown',e=>{if(e.key==='Escape')m.remove()},{once:true})},0)}
 const modal = document.querySelector('#listModal');
 const nameInput = document.querySelector('#listName');
 const confirmName = document.querySelector('#confirmList');
