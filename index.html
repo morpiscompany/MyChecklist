@@ -120,10 +120,8 @@ input:not([type=file]),textarea{-webkit-user-select:text;user-select:text}
  .reminder-reset input:checked + .reminder-check path{stroke-dasharray:1;animation:draw-check 220ms ease-out both}
 }
 .reminder-bell{color:inherit;display:grid;place-items:center;padding:4px}
-#commentDialog{box-sizing:border-box;border:0;color:inherit;max-width:calc(100% - 32px)}
-#commentDialog::backdrop{background:#11182766;backdrop-filter:blur(5px)}
-#commentDialog textarea{display:block;width:100%;margin-top:6px;padding:12px;border:1px solid #dce2e8;border-radius:11px;font:inherit;color:inherit;background:#fff;resize:vertical}
-.dark #commentDialog textarea{background:#11161d;border-color:#344250}
+#reminderDialog textarea{display:block;width:100%;margin-top:6px;padding:12px;border:1px solid #dce2e8;border-radius:11px;font:inherit;color:inherit;background:#fff;resize:vertical}
+.dark #reminderDialog textarea{background:#11161d;border-color:#344250}
 </style></head><body><script>
 if (document.documentElement.dataset.initialTheme === 'dark') {
   document.body.classList.add('dark');
@@ -144,17 +142,11 @@ if (document.documentElement.dataset.initialTheme === 'dark') {
   <form>
     <label>Data e Horário:<input name="start" type="datetime-local" required></label>
     <label>Repetir:<select name="repeat"><option value="once">Uma Vez</option><option value="daily">Todos os Dias</option><option value="weekly">Toda Semana</option></select></label>
+    <label>Comentário<textarea name="comment" rows="2" maxlength="500" placeholder="Ex.: 750 ml"></textarea></label>
     <label class="reminder-reset"><input name="reset" type="checkbox"><span class="check reminder-check" aria-hidden="true"><svg viewBox="0 0 24 24"><path pathLength="1" d="M4 12l5 5 11-11"/></svg></span><span>Desmarcar a Cada Repetição</span></label>
     <p>Os avisos aparecem dentro do app. As notificações com o app fechado ainda não estão disponíveis.</p>
     <div class="modal-actions"><button type="button" class="secondary" data-remove-reminder>Remover</button><button type="submit" form="cancelReminder" class="secondary">Cancelar</button><button type="submit" class="primary">Salvar</button></div>
   </form>
   <form id="cancelReminder" method="dialog"></form>
 </dialog>
-<dialog id="commentDialog" class="modal-card" aria-labelledby="commentTitle">
-  <h2 id="commentTitle">Comentário do Item</h2>
-  <form>
-    <label>Comentário<textarea name="comment" rows="3" maxlength="500" placeholder="Ex.: 750 ml"></textarea></label>
-    <div class="modal-actions"><button type="button" class="secondary" data-cancel-comment>Cancelar</button><button type="submit" class="primary">Salvar</button></div>
-  </form>
-</dialog>
-<script type="module" src="./src/main.js?v=66"></script></body></html>
+<script type="module" src="./src/main.js?v=67"></script></body></html>

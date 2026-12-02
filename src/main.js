@@ -19,27 +19,6 @@ function saveDisclosure() {
 }
 const save=()=>localStorage.setItem(KEY,JSON.stringify(state));
 const find=(id,nodes=state.lists.flatMap(l=>l.items))=>{for(const n of nodes){if(n.id===id)return n;const x=find(id,n.children);if(x)return x}};const parentOf=(id,nodes)=>{for(const n of nodes){if(n.children.some(c=>c.id===id))return n;const p=parentOf(id,n.children);if(p)return p}};const remove=(id,nodes)=>{const i=nodes.findIndex(n=>n.id===id);if(i>=0){nodes.splice(i,1);return true}return nodes.some(n=>remove(id,n.children))};
-const commentDialog = document.querySelector('#commentDialog');
-const commentForm = commentDialog.querySelector('form');
-const commentField = commentForm.elements.comment;
-let commentItem;
-
-function openComment(item) {
-  commentItem = item;
-  commentField.value = item.comment ?? '';
-  commentDialog.showModal();
-}
-
-commentForm.querySelector('[data-cancel-comment]').onclick = () => commentDialog.close();
-commentForm.onsubmit = event => {
-  event.preventDefault();
-  const comment = commentField.value.trim();
-  if (comment) commentItem.comment = comment;
-  else delete commentItem.comment;
-  save();
-  commentDialog.close();
-};
-
 const reminderDialog = document.querySelector('#reminderDialog');
 const reminderForm = reminderDialog.querySelector('form');
 const reminderNotice = document.querySelector('#reminderNotice');
@@ -86,6 +65,7 @@ function refreshReminders(now = new Date()) {
 
 function openReminder(item) {
   reminderItem = item;
+  reminderForm.elements.comment.value = item.comment ?? '';
   reminderForm.elements.start.value = item.reminder?.start ?? '';
   reminderForm.elements.repeat.value = item.reminder?.repeat ?? 'once';
   reminderForm.elements.reset.checked = item.reminder?.reset ?? true;
@@ -119,6 +99,9 @@ reminderForm.addEventListener('submit', event => {
     reminderForm.elements.start.reportValidity();
     return;
   }
+  const comment = reminderForm.elements.comment.value.trim();
+  if (comment) reminderItem.comment = comment;
+  else delete reminderItem.comment;
   reminderItem.reminder = reminder;
   reminderDialog.close();
   render();
@@ -838,7 +821,7 @@ function menu(n,list,anchor){
   if (previousMenu && itemMenusByTrigger.get(anchor) === previousMenu) return;
   const m=document.createElement('div');
   itemMenusByTrigger.set(anchor, m);
-  m.className='context-menu';m.innerHTML='<button data-action="edit">Editar</button><button data-action="sub">Adicionar Subitem</button><button data-action="comment">Comentário</button><button data-action="reminder">Lembrar-me</button><button data-action="dup">Duplicar</button><button data-action="del" class="danger">Excluir</button>';document.body.append(m);menuScrollOrigins.set(m, window.scrollY);positionItemMenu(m, anchor);m.onclick=e=>{const act=e.target.dataset.action;if(!act)return;if(act==='edit'){
+  m.className='context-menu';m.innerHTML='<button data-action="edit">Editar</button><button data-action="sub">Adicionar Subitem</button><button data-action="reminder">Lembrar-me</button><button data-action="dup">Duplicar</button><button data-action="del" class="danger">Excluir</button>';document.body.append(m);menuScrollOrigins.set(m, window.scrollY);positionItemMenu(m, anchor);m.onclick=e=>{const act=e.target.dataset.action;if(!act)return;if(act==='edit'){
   m.remove();
   openNameDialog({
     label: 'Editar item',
@@ -852,7 +835,7 @@ function menu(n,list,anchor){
     },
   });
   return;
-} else if(act==='sub'){m.remove();requestItemName(list,n);return}else if(act==='comment'){m.remove();openComment(n);return}else if(act==='reminder'){m.remove();openReminder(n);return}else if(act==='dup'){list.items.push({...structuredClone(n),id:uid()})}else if(act==='del'){m.remove();deleteItem(n,list,anchor);return}m.remove();render()};setTimeout(()=>{const close=e=>{if(!m.contains(e.target)){m.remove();document.removeEventListener('click',close)}};document.addEventListener('click',close);document.addEventListener('keydown',e=>{if(e.key==='Escape')m.remove()},{once:true})},0)}
+} else if(act==='sub'){m.remove();requestItemName(list,n);return}else if(act==='reminder'){m.remove();openReminder(n);return}else if(act==='dup'){list.items.push({...structuredClone(n),id:uid()})}else if(act==='del'){m.remove();deleteItem(n,list,anchor);return}m.remove();render()};setTimeout(()=>{const close=e=>{if(!m.contains(e.target)){m.remove();document.removeEventListener('click',close)}};document.addEventListener('click',close);document.addEventListener('keydown',e=>{if(e.key==='Escape')m.remove()},{once:true})},0)}
 const modal = document.querySelector('#listModal');
 const nameInput = document.querySelector('#listName');
 const confirmName = document.querySelector('#confirmList');
