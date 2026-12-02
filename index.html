@@ -113,12 +113,13 @@ input:not([type=file]),textarea{-webkit-user-select:text;user-select:text}
 #reminderDialog input::-webkit-date-and-time-value{min-height:0}
 #reminderDialog .reminder-reset:not([hidden]){position:relative;display:flex;align-items:center;gap:8px}
 #reminderDialog .reminder-reset input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:pointer}
-.reminder-reset input:checked + .reminder-check{background:#40a269;border-color:#40a269}
+.reminder-reset input:checked + .reminder-check{background:#087bd2;border-color:#087bd2}
 .reminder-reset input:checked + .reminder-check svg{display:block}
 .reminder-reset input:focus-visible + .reminder-check{outline:2px solid #6384ad;outline-offset:2px}
 @media(prefers-reduced-motion:no-preference){
  .reminder-reset input:checked + .reminder-check path{stroke-dasharray:1;animation:draw-check 220ms ease-out both}
 }
+.reminder-bell{color:inherit;display:grid;place-items:center;padding:4px}
 </style></head><body><script>
 if (document.documentElement.dataset.initialTheme === 'dark') {
   document.body.classList.add('dark');
@@ -145,4 +146,4 @@ if (document.documentElement.dataset.initialTheme === 'dark') {
   </form>
   <form id="cancelReminder" method="dialog"></form>
 </dialog>
-<script type="module" src="./src/main.js?v=64"></script></body></html>
+<script type="module" src="./src/main.js?v=65"></script></body></html>
