@@ -1,4 +1,4 @@
-const cacheName = 'morpis-my-checklist-offline-v17';
+const cacheName = 'morpis-my-checklist-offline-v18';
 const scope = self.registration.scope;
 const home = new URL('./', scope).href;
 const assets = [
