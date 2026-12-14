@@ -1278,7 +1278,7 @@ function previewSharedList() {
   try {
     if (payload.length > 64000) throw new Error('Link longo demais');
     incomingList = readSharedList(JSON.parse(decodeURIComponent(payload)));
-    message.textContent = 'Adicionar “' + incomingList.name + '” com todos os itens desmarcados?';
+    message.textContent = 'Adicionar “' + incomingList.name + '”?';
   } catch {
     incomingList = undefined;
     message.textContent = 'Este link de lista é inválido ou está incompleto.';
