@@ -82,10 +82,25 @@ const commentForm = commentDialog.querySelector('form');
 const commentField = commentForm.elements.comment;
 let commentItem;
 
+function fitCommentDialog() {
+  const viewport = window.visualViewport;
+  if (!viewport || !commentDialog.open) return;
+  const keyboardOpen = window.innerHeight - viewport.height > 120;
+  commentDialog.classList.toggle('keyboard-inset', keyboardOpen);
+  if (!keyboardOpen) return;
+  const height = Math.max(1, viewport.height - 88);
+  commentDialog.style.setProperty('--comment-top', viewport.offsetTop + 8 + height / 2 + 'px');
+  commentDialog.style.setProperty('--comment-height', height + 'px');
+}
+
+window.visualViewport?.addEventListener('resize', fitCommentDialog);
+window.visualViewport?.addEventListener('scroll', fitCommentDialog);
+
 function openComment(item) {
   commentItem = item;
   commentField.value = item.comment ?? '';
   commentDialog.showModal();
+  fitCommentDialog();
 }
 
 commentForm.querySelector('[data-cancel-comment]').onclick = () => commentDialog.close();

@@ -135,6 +135,7 @@ html.item-touch-drag,html.item-touch-drag body{overflow:hidden;overscroll-behavi
 #listModal.keyboard-inset{padding-bottom:72px}
 #listModal .modal-card{max-height:100%;overflow-y:auto}
 #batchItemNames{box-sizing:border-box;width:100%;resize:vertical;font:inherit;color:inherit;background:transparent;border:1px solid #dce2e8;border-radius:11px;padding:13px 14px}.dark #batchItemNames{background:#11161d;border-color:#344250}
+#commentDialog.keyboard-inset{position:fixed;top:var(--comment-top);bottom:auto;margin:0 auto;transform:translateY(-50%);max-height:var(--comment-height);overflow-y:auto}
 </style></head><body><script>
 if (document.documentElement.dataset.initialTheme === 'dark') {
   document.body.classList.add('dark');
@@ -185,7 +186,7 @@ if (document.documentElement.dataset.initialTheme === 'dark') {
     <button class="primary" value="add">Adicionar às Minhas Listas</button>
   </form>
 </dialog>
-<script type="module" src="./src/main.js?v=93"></script><script>
+<script type="module" src="./src/main.js?v=94"></script><script>
 for (const type of ['gesturestart', 'gesturechange']) {
   document.addEventListener(type, event => event.preventDefault(), { passive: false });
 }
