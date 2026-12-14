@@ -528,7 +528,7 @@ function openListMenu(list, header, pointer) {
   document.querySelector('.context-menu')?.remove();
   const menu = document.createElement('div');
   menu.className = 'context-menu';
-  menu.innerHTML = '<button type="button" data-action="rename">Renomear</button><button type="button" data-action="add">Adicionar Item</button><button type="button" data-action="delete" class="danger">Excluir Lista</button>';
+  menu.innerHTML = '<button type="button" data-action="rename">Renomear</button><button type="button" data-action="add">Adicionar Item</button><button type="button" data-action="share">Compartilhar Lista</button><button type="button" data-action="delete" class="danger">Excluir Lista</button>';
   document.body.append(menu);menuScrollOrigins.set(menu, window.scrollY);
 
   const bounds = menu.getBoundingClientRect();
@@ -553,6 +553,7 @@ function openListMenu(list, header, pointer) {
     close();
     if (action === 'rename') header.querySelector('.listname').click();
     if (action === 'add') requestItemName(list);
+    if (action === 'share') shareList(list);
     if (action === 'delete') {
       const heading = deleteDialog.querySelector('h2');
       const originalHeading = heading.textContent;
@@ -1157,3 +1158,82 @@ document.querySelector('#refreshApp').addEventListener('click', () => {
   url.searchParams.set('refresh', Date.now().toString());
   window.location.replace(url.href);
 });
+
+function shareListData(list) {
+  const pack = item => [item.title, item.children.map(pack)];
+  return { name: list.name, items: list.items.map(pack) };
+}
+
+function readSharedList(data) {
+  if (!data || typeof data.name !== 'string' || !data.name.trim() || !Array.isArray(data.items)) {
+    throw new Error('Lista inválida');
+  }
+  const unpack = (entry, depth) => {
+    if (depth > 100 || !Array.isArray(entry) || typeof entry[0] !== 'string' || !Array.isArray(entry[1])) {
+      throw new Error('Item inválido');
+    }
+    return { id: uid(), title: entry[0], done: false, children: entry[1].map(child => unpack(child, depth + 1)) };
+  };
+  return { id: uid(), name: data.name, items: data.items.map(entry => unpack(entry, 0)) };
+}
+
+const sharePrefix = '#lista-v1=';
+const shareDialog = document.querySelector('#shareListDialog');
+const sharedListDialog = document.querySelector('#sharedListDialog');
+let incomingList;
+
+function shareList(list) {
+  const link = new URL('./', location.href);
+  link.hash = sharePrefix + encodeURIComponent(JSON.stringify(shareListData(list)).toWellFormed());
+  if (link.hash.length > 64000) {
+    alert('Esta lista é grande demais para compartilhar por link.');
+    return;
+  }
+  const field = shareDialog.querySelector('input');
+  const copyButton = shareDialog.querySelector('[data-copy-link]');
+  field.value = link.href;
+  copyButton.textContent = 'Copiar Link';
+  shareDialog.querySelector('a').href = 'https://wa.me/?text=' + encodeURIComponent(link.href);
+  shareDialog.showModal();
+}
+
+shareDialog.querySelector('[data-copy-link]').onclick = async event => {
+  const field = shareDialog.querySelector('input');
+  try {
+    await navigator.clipboard.writeText(field.value);
+    event.target.textContent = 'Link Copiado';
+  } catch {
+    field.focus();
+    field.select();
+  }
+};
+
+function previewSharedList() {
+  if (!location.hash.startsWith(sharePrefix) || sharedListDialog.open) return;
+  const payload = location.hash.slice(sharePrefix.length);
+  const message = sharedListDialog.querySelector('p');
+  const add = sharedListDialog.querySelector('[value="add"]');
+  try {
+    if (payload.length > 64000) throw new Error('Link longo demais');
+    incomingList = readSharedList(JSON.parse(decodeURIComponent(payload)));
+    message.textContent = 'Adicionar “' + incomingList.name + '” com todos os itens desmarcados?';
+  } catch {
+    incomingList = undefined;
+    message.textContent = 'Este link de lista é inválido ou está incompleto.';
+  }
+  add.hidden = !incomingList;
+  sharedListDialog.returnValue = '';
+  sharedListDialog.showModal();
+}
+
+sharedListDialog.addEventListener('close', () => {
+  if (sharedListDialog.returnValue === 'add' && incomingList) {
+    state.lists.push(incomingList);
+    save();
+    render();
+  }
+  incomingList = undefined;
+  if (location.hash.startsWith(sharePrefix)) history.replaceState(history.state, '', location.pathname + location.search);
+});
+window.addEventListener('hashchange', previewSharedList);
+previewSharedList();

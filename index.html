@@ -128,6 +128,7 @@ html.item-touch-drag,html.item-touch-drag body{overflow:hidden;overscroll-behavi
 #commentDialog textarea{display:block;width:100%;margin-top:6px;padding:12px;border:1px solid #dce2e8;border-radius:11px;font:inherit;color:inherit;background:#fff;resize:vertical}
 .dark #commentDialog textarea{background:#11161d;border-color:#344250}
 @media(hover:none){.row:active:not(.drop-child,.item-drag-preview){background:#f7f9fb}.dark .row:active:not(.drop-child,.item-drag-preview){background:#222d38}.row:active .rowmenu{opacity:1}}
+#shareListDialog .modal-actions,#sharedListDialog .modal-actions{display:flex;flex-wrap:wrap}.share-whatsapp{text-decoration:none}#sharedListDialog button[hidden]{display:none}
 </style></head><body><script>
 if (document.documentElement.dataset.initialTheme === 'dark') {
   document.body.classList.add('dark');
@@ -161,7 +162,24 @@ if (document.documentElement.dataset.initialTheme === 'dark') {
     <div class="modal-actions"><button type="button" class="secondary" data-cancel-comment>Cancelar</button><button type="submit" class="primary">Salvar</button></div>
   </form>
 </dialog>
-<script type="module" src="./src/main.js?v=81"></script><script>
+<dialog id="shareListDialog" class="modal-card" aria-labelledby="shareListTitle">
+  <h2 id="shareListTitle">Compartilhar Lista</h2>
+  <input aria-label="Link da lista" type="text" readonly>
+  <form method="dialog" class="modal-actions">
+    <button class="secondary">Fechar</button>
+    <button class="secondary" type="button" data-copy-link>Copiar Link</button>
+    <a class="primary share-whatsapp" target="_blank" rel="noopener noreferrer">WhatsApp</a>
+  </form>
+</dialog>
+<dialog id="sharedListDialog" class="modal-card" aria-labelledby="sharedListTitle">
+  <h2 id="sharedListTitle">Lista Compartilhada</h2>
+  <p></p>
+  <form method="dialog" class="modal-actions">
+    <button class="secondary" value="cancel" autofocus>Fechar</button>
+    <button class="primary" value="add">Adicionar às Minhas Listas</button>
+  </form>
+</dialog>
+<script type="module" src="./src/main.js?v=82"></script><script>
 for (const type of ['gesturestart', 'gesturechange']) {
   document.addEventListener(type, event => event.preventDefault(), { passive: false });
 }
