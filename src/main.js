@@ -18,15 +18,29 @@ function saveDisclosure() {
   }));
 }
 const save=()=>localStorage.setItem(KEY,JSON.stringify(state));
-function duplicateItem(item) {
+function duplicateItem(item, resetChecks = false) {
   const copy = structuredClone(item);
   const pending = [copy];
   while (pending.length) {
     const node = pending.pop();
     node.id = uid();
+    if (resetChecks) {
+      node.done = false;
+      delete node.doneFromChildren;
+      if (node.reminder) delete node.reminder.checkedAt;
+    }
     for (const child of node.children) pending.push(child);
   }
   return copy;
+}
+
+function duplicateList(list) {
+  return {
+    ...list,
+    id: uid(),
+    name: list.name + ' (cópia)',
+    items: list.items.map(item => duplicateItem(item, true)),
+  };
 }
 
 function repairItemIds() {
@@ -621,6 +635,7 @@ function openListMenu(list, header, pointer) {
     menuAction('add', 'Adicionar Item'),
     menuAction('batch', 'Adicionar Vários Itens'),
     menuAction('share', 'Compartilhar Lista'),
+    menuAction('dup', 'Duplicar Lista'),
     listItems(list).some(item => item.done) ? menuAction('clear', 'Desmarcar Todos') : '',
     menuAction('delete', 'Excluir Lista', true),
   ].join('');
@@ -650,6 +665,10 @@ function openListMenu(list, header, pointer) {
     if (action === 'add') requestItemName(list);
     if (action === 'batch') requestItemName(list, null, true);
     if (action === 'share') shareList(list);
+    if (action === 'dup') {
+      state.lists.splice(state.lists.indexOf(list) + 1, 0, duplicateList(list));
+      render();
+    }
     if (action === 'clear') clearListChecks(list);
     if (action === 'delete') {
       const heading = deleteDialog.querySelector('h2');
