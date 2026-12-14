@@ -524,11 +524,42 @@ document.addEventListener('click', event => {
   event.stopImmediatePropagation();
 }, true);
 
+/* Lucide SVGs. See LICENSE-LUCIDE.txt for attribution. */
+const menuIconPaths = {
+  "pencil": "<path d=\"M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z\" /><path d=\"m15 5 4 4\" />",
+  "plus": "<path d=\"M5 12h14\" /><path d=\"M12 5v14\" />",
+  "share-2": "<circle cx=\"18\" cy=\"5\" r=\"3\" /><circle cx=\"6\" cy=\"12\" r=\"3\" /><circle cx=\"18\" cy=\"19\" r=\"3\" /><line x1=\"8.59\" x2=\"15.42\" y1=\"13.51\" y2=\"17.49\" /><line x1=\"15.41\" x2=\"8.59\" y1=\"6.51\" y2=\"10.49\" />",
+  "trash": "<path d=\"M10 11v6\" /><path d=\"M14 11v6\" /><path d=\"M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6\" /><path d=\"M3 6h18\" /><path d=\"M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2\" />",
+  "list-plus": "<path d=\"M16 5H3\" /><path d=\"M11 12H3\" /><path d=\"M16 19H3\" /><path d=\"M18 9v6\" /><path d=\"M21 12h-6\" />",
+  "message-square": "<path d=\"M22 17a2 2 0 0 1-2 2H6.828a2 2 0 0 0-1.414.586l-2.202 2.202A.71.71 0 0 1 2 21.286V5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2z\" />",
+  "bell": "<path d=\"M10.268 21a2 2 0 0 0 3.464 0\" /><path d=\"M3.262 15.326A1 1 0 0 0 4 17h16a1 1 0 0 0 .74-1.673C19.41 13.956 18 12.499 18 8A6 6 0 0 0 6 8c0 4.499-1.411 5.956-2.738 7.326\" />",
+  "copy": "<rect width=\"14\" height=\"14\" x=\"8\" y=\"8\" rx=\"2\" ry=\"2\" /><path d=\"M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2\" />"
+};
+const menuIcons = {
+  "rename": "pencil",
+  "add": "plus",
+  "share": "share-2",
+  "delete": "trash",
+  "edit": "pencil",
+  "sub": "list-plus",
+  "comment": "message-square",
+  "reminder": "bell",
+  "dup": "copy",
+  "del": "trash"
+};
+function menuAction(action, label, danger = false) {
+  return `<button type="button" data-action="${action}"${danger ? ' class="danger"' : ''}><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${menuIconPaths[menuIcons[action]]}</svg>${label}</button>`;
+}
 function openListMenu(list, header, pointer) {
   document.querySelector('.context-menu')?.remove();
   const menu = document.createElement('div');
   menu.className = 'context-menu';
-  menu.innerHTML = '<button type="button" data-action="rename">Renomear</button><button type="button" data-action="add">Adicionar Item</button><button type="button" data-action="share">Compartilhar Lista</button><button type="button" data-action="delete" class="danger">Excluir Lista</button>';
+  menu.innerHTML = [
+    menuAction('rename', 'Renomear'),
+    menuAction('add', 'Adicionar Item'),
+    menuAction('share', 'Compartilhar Lista'),
+    menuAction('delete', 'Excluir Lista', true),
+  ].join('');
   document.body.append(menu);menuScrollOrigins.set(menu, window.scrollY);
 
   const bounds = menu.getBoundingClientRect();
@@ -1038,7 +1069,14 @@ function menu(n,list,anchor){
   if (previousMenu && itemMenusByTrigger.get(anchor) === previousMenu) return;
   const m=document.createElement('div');
   itemMenusByTrigger.set(anchor, m);
-  m.className='context-menu';m.innerHTML='<button data-action="edit">Editar</button><button data-action="sub">Adicionar Subitem</button><button data-action="comment">Comentário</button><button data-action="reminder">Lembrar-me</button><button data-action="dup">Duplicar</button><button data-action="del" class="danger">Excluir</button>';document.body.append(m);menuScrollOrigins.set(m, window.scrollY);positionItemMenu(m, anchor);m.onclick=e=>{const act=e.target.dataset.action;if(!act)return;if(act==='edit'){
+  m.className='context-menu';m.innerHTML = [
+    menuAction('edit', 'Editar'),
+    menuAction('sub', 'Adicionar Subitem'),
+    menuAction('comment', 'Comentário'),
+    menuAction('reminder', 'Lembrar-me'),
+    menuAction('dup', 'Duplicar'),
+    menuAction('del', 'Excluir', true),
+  ].join('');document.body.append(m);menuScrollOrigins.set(m, window.scrollY);positionItemMenu(m, anchor);m.onclick=e=>{const act=e.target.closest('[data-action]')?.dataset.action;if(!act)return;if(act==='edit'){
   m.remove();
   openNameDialog({
     label: 'Editar item',
