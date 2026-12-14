@@ -394,25 +394,63 @@ function setUndoNoticeVisible(visible) {
   };
 }
 
-function offerDeleteUndo(list, parent, index, item) {
+function offerUndo(message, restore, failure = 'Não foi possível desfazer.') {
   const undo = undoNotice.querySelector('button');
+  const status = undoNotice.querySelector('span');
   clearTimeout(undoTimer);
+  undo.hidden = false;
+  status.textContent = message;
   setUndoNoticeVisible(true);
   undo.onclick = () => {
-    if (!state.lists.includes(list) || (parent && find(parent.id, list.items) !== parent)) {
-      undoNotice.querySelector('span').textContent = 'Não foi possível restaurar o item.';
+    if (!restore()) {
+      status.textContent = failure;
       undo.hidden = true;
       return;
     }
-    const siblings = parent ? parent.children : list.items;
-    siblings.splice(index, 0, item);
     clearTimeout(undoTimer);
     setUndoNoticeVisible(false);
     render();
   };
-  undo.hidden = false;
-  undoNotice.querySelector('span').textContent = 'Item excluído.';
   undoTimer = setTimeout(() => { setUndoNoticeVisible(false); }, 8000);
+}
+
+function offerDeleteUndo(list, parent, index, item) {
+  offerUndo('Item excluído.', () => {
+    if (!state.lists.includes(list) || (parent && find(parent.id, list.items) !== parent)) return false;
+    const siblings = parent ? parent.children : list.items;
+    siblings.splice(index, 0, item);
+    return true;
+  }, 'Não foi possível restaurar o item.');
+}
+
+function listItems(list) {
+  const items = [...list.items];
+  for (const item of items) {
+    for (const child of item.children) items.push(child);
+  }
+  return items;
+}
+
+function clearListChecks(list) {
+  const previous = listItems(list)
+    .filter(item => item.done || item.doneFromChildren !== undefined)
+    .map(item => ({ item, done: item.done, fromChildren: item.doneFromChildren }));
+  if (!previous.some(entry => entry.done)) return;
+  for (const { item } of previous) {
+    item.done = false;
+    delete item.doneFromChildren;
+  }
+  render();
+  offerUndo('Lista desmarcada.', () => {
+    if (!state.lists.includes(list)) return false;
+    const remaining = new Set(listItems(list));
+    for (const { item, done, fromChildren } of previous) {
+      if (!remaining.has(item) || item.done) continue;
+      item.done = done;
+      if (fromChildren !== undefined) item.doneFromChildren = fromChildren;
+    }
+    return true;
+  });
 }
 
 async function deleteItem(item, list, anchor) {
@@ -528,6 +566,7 @@ document.addEventListener('click', event => {
 
 /* Lucide SVGs. See LICENSE-LUCIDE.txt for attribution. */
 const menuIconPaths = {
+  "clear-checks": '<rect x="3" y="3" width="18" height="18" rx="3"/><path d="M8 12h8"/>',
   "pencil": "<path d=\"M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z\" /><path d=\"m15 5 4 4\" />",
   "plus": "<path d=\"M5 12h14\" /><path d=\"M12 5v14\" />",
   "share-2": "<circle cx=\"18\" cy=\"5\" r=\"3\" /><circle cx=\"6\" cy=\"12\" r=\"3\" /><circle cx=\"18\" cy=\"19\" r=\"3\" /><line x1=\"8.59\" x2=\"15.42\" y1=\"13.51\" y2=\"17.49\" /><line x1=\"15.41\" x2=\"8.59\" y1=\"6.51\" y2=\"10.49\" />",
@@ -538,6 +577,7 @@ const menuIconPaths = {
   "copy": "<rect width=\"14\" height=\"14\" x=\"8\" y=\"8\" rx=\"2\" ry=\"2\" /><path d=\"M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2\" />"
 };
 const menuIcons = {
+  clear: 'clear-checks',
   "rename": "pencil",
   "add": "plus",
   "share": "share-2",
@@ -569,6 +609,7 @@ function openListMenu(list, header, pointer) {
     menuAction('rename', 'Renomear'),
     menuAction('add', 'Adicionar Item'),
     menuAction('share', 'Compartilhar Lista'),
+    listItems(list).some(item => item.done) ? menuAction('clear', 'Desmarcar Todos') : '',
     menuAction('delete', 'Excluir Lista', true),
   ].join('');
   document.body.append(menu);menuScrollOrigins.set(menu, window.scrollY);
@@ -596,6 +637,7 @@ function openListMenu(list, header, pointer) {
     if (action === 'rename') header.querySelector('.listname').click();
     if (action === 'add') requestItemName(list);
     if (action === 'share') shareList(list);
+    if (action === 'clear') clearListChecks(list);
     if (action === 'delete') {
       const heading = deleteDialog.querySelector('h2');
       const originalHeading = heading.textContent;
