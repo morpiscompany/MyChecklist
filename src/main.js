@@ -332,7 +332,7 @@ function itemProgress(item) {
   if (!children.length) return '';
   return `${count(children, true, true)} de ${count(children, false, true)} concluídos`;
 }
-function draw(n,parent,depth,list){const wrap=document.createElement('div');wrap.className='node-wrap';wrap.dataset.itemId=n.id;if(visible(n)){const progress=itemProgress(n);const row=document.createElement('div');row.dataset.itemId=n.id;row.className='row'+(n.children.length&&!collapsed.has(n.id)?' expanded':'');row.innerHTML=`<span class="indent" style="--indent:${depth*22}px"></span><button class="twisty" aria-label="Expandir ou recolher">${n.children.length?'<svg viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"/></svg>':''}</button><button class="check ${n.done?'done':''}" aria-label="Concluir item" aria-pressed="${n.done}"><svg viewBox="0 0 24 24" aria-hidden="true"><path pathLength="1" d="M4 12l5 5 11-11"/></svg></button><span class="item-copy"><span class="label ${n.done?'done':''}"><span>${esc(n.title)}</span></span>${progress ? `<small class="meta item-progress">${progress}</small>` : ''}</span>${n.reminder ? '<button type="button" class="reminder-bell" title="Editar lembrete" aria-label="Editar lembrete"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9m-8 12a2 2 0 0 0 4 0"/></svg></button>' : ''}<button class="rowmenu">⋯</button>`;row.querySelector('.twisty').onclick=e=>{e.stopPropagation();toggleTreeNode(n,row)};
+function draw(n,parent,depth,list){const wrap=document.createElement('div');wrap.className='node-wrap';wrap.dataset.itemId=n.id;if(visible(n)){const progress=itemProgress(n);const row=document.createElement('div');row.dataset.itemId=n.id;row.className='row'+(n.children.length&&!collapsed.has(n.id)?' expanded':'');row.innerHTML=`<span class="indent" style="--indent:${depth*22}px"></span><button class="twisty" aria-label="Expandir ou recolher">${n.children.length?'<svg viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"/></svg>':''}</button><button class="check ${n.done?'done':''}" aria-label="Concluir item" aria-pressed="${n.done}"><svg viewBox="0 0 24 24" aria-hidden="true"><path pathLength="1" d="M4 12l5 5 11-11"/></svg></button><span class="item-copy"><span class="label ${n.done?'done':''}"><span>${esc(n.title)}</span></span>${progress ? `<small class="meta item-progress">${progress}</small>` : ''}</span>${itemIndicators(n)}<button class="rowmenu">⋯</button>`;row.querySelector('.twisty').onclick=e=>{e.stopPropagation();toggleTreeNode(n,row)};
 if (n.children.length) {
   row.classList.add('row-expandable');
 } else {
@@ -345,6 +345,8 @@ row.addEventListener('click', event => {
 });
 const bell = row.querySelector('.reminder-bell');
 if (bell) bell.onclick = () => openReminder(n);
+const commentButton = row.querySelector('.item-comment');
+if (commentButton) commentButton.onclick = () => openComment(n);
 const toggleCheck = () => {
   const done = !n.done;
   const now = Date.now();
@@ -547,8 +549,17 @@ const menuIcons = {
   "dup": "copy",
   "del": "trash"
 };
+function lucideIcon(name) {
+  return `<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${menuIconPaths[name]}</svg>`;
+}
+
+function itemIndicators(item) {
+  const bell = item.reminder ? `<button type="button" class="reminder-bell" title="Editar lembrete" aria-label="Editar lembrete">${lucideIcon('bell')}</button>` : '';
+  const comment = item.comment ? `<button type="button" class="item-comment" title="Abrir comentário" aria-label="Abrir comentário">${lucideIcon('message-square')}</button>` : '';
+  return bell + comment;
+}
 function menuAction(action, label, danger = false) {
-  return `<button type="button" data-action="${action}"${danger ? ' class="danger"' : ''}><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${menuIconPaths[menuIcons[action]]}</svg>${label}</button>`;
+  return `<button type="button" data-action="${action}"${danger ? ' class="danger"' : ''}>${lucideIcon(menuIcons[action])}${label}</button>`;
 }
 function openListMenu(list, header, pointer) {
   document.querySelector('.context-menu')?.remove();

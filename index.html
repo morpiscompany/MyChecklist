@@ -101,7 +101,7 @@ html.item-touch-drag,html.item-touch-drag body{overflow:hidden;overscroll-behavi
 #reminderDialog p{font-size:13px}
 .reminder-notice:not([hidden]){position:fixed;bottom:calc(16px + env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);z-index:24;width:max-content;max-width:calc(100% - 32px);display:flex;gap:12px;align-items:center;background:#1b232d;color:#edf2f7;padding:10px 14px;border-radius:12px}
 .reminder-notice span{overflow-wrap:anywhere}
-.reminder-bell svg{width:16px;height:16px;display:block;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.reminder-bell svg,.item-comment svg{width:16px;height:16px;display:block;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 #reminderDialog{box-sizing:border-box;max-height:calc(100dvh - 40px)}
 #reminderDialog :is(input[type="datetime-local"],select){display:block;box-sizing:border-box;width:100%;min-width:0;max-width:100%;min-height:46px;margin-top:6px;padding:10px 12px;border:1px solid #dce2e8;border-radius:11px;background:#fff;color:inherit;font:inherit}
 #reminderDialog input::-webkit-date-and-time-value{text-align:left;margin:0}
@@ -121,7 +121,7 @@ html.item-touch-drag,html.item-touch-drag body{overflow:hidden;overscroll-behavi
 @media(prefers-reduced-motion:no-preference){
  .reminder-reset input:checked + .reminder-check path{stroke-dasharray:1;animation:draw-check 220ms ease-out both}
 }
-.reminder-bell{color:inherit;display:grid;place-items:center;padding:4px}
+.reminder-bell,.item-comment{color:inherit;display:grid;place-items:center;flex:0 0 auto;min-width:32px;min-height:32px;padding:4px}
 #reminderTitle:focus{outline:none}
 #commentDialog{box-sizing:border-box;border:0;color:inherit;max-width:calc(100% - 32px)}
 #commentDialog::backdrop{background:#11182766;backdrop-filter:blur(5px)}
@@ -180,7 +180,7 @@ if (document.documentElement.dataset.initialTheme === 'dark') {
     <button class="primary" value="add">Adicionar às Minhas Listas</button>
   </form>
 </dialog>
-<script type="module" src="./src/main.js?v=83"></script><script>
+<script type="module" src="./src/main.js?v=84"></script><script>
 for (const type of ['gesturestart', 'gesturechange']) {
   document.addEventListener(type, event => event.preventDefault(), { passive: false });
 }
