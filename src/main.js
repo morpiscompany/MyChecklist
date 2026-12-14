@@ -1288,6 +1288,14 @@ function previewSharedList() {
   sharedListDialog.showModal();
 }
 
+sharedListDialog.addEventListener('click', event => {
+  if (event.target !== sharedListDialog) return;
+  const { left, right, top, bottom } = sharedListDialog.getBoundingClientRect();
+  if (event.clientX < left || event.clientX >= right || event.clientY < top || event.clientY >= bottom) {
+    sharedListDialog.close();
+  }
+});
+
 sharedListDialog.addEventListener('close', () => {
   if (sharedListDialog.returnValue === 'add' && incomingList) {
     state.lists.push(incomingList);
