@@ -130,6 +130,9 @@ html.item-touch-drag,html.item-touch-drag body{overflow:hidden;overscroll-behavi
 @media(hover:none){.row:active:not(.drop-child,.item-drag-preview){background:#f7f9fb}.dark .row:active:not(.drop-child,.item-drag-preview){background:#222d38}.row:active .rowmenu{opacity:1}}
 #shareListDialog .modal-actions,#sharedListDialog .modal-actions{display:flex;flex-wrap:wrap}.share-whatsapp{text-decoration:none}#sharedListDialog button[hidden]{display:none}
 .context-menu button[data-action]{display:flex;align-items:center;gap:9px}.context-menu button[data-action] svg{width:16px;height:16px;flex:none}
+#listModal{top:var(--name-dialog-top,0px);bottom:auto;height:var(--name-dialog-height,100dvh);grid-template-rows:minmax(0,1fr)}
+#listModal.keyboard-inset{padding-bottom:72px}
+#listModal .modal-card{max-height:100%;overflow-y:auto}
 </style></head><body><script>
 if (document.documentElement.dataset.initialTheme === 'dark') {
   document.body.classList.add('dark');
@@ -180,7 +183,7 @@ if (document.documentElement.dataset.initialTheme === 'dark') {
     <button class="primary" value="add">Adicionar às Minhas Listas</button>
   </form>
 </dialog>
-<script type="module" src="./src/main.js?v=85"></script><script>
+<script type="module" src="./src/main.js?v=86"></script><script>
 for (const type of ['gesturestart', 'gesturechange']) {
   document.addEventListener(type, event => event.preventDefault(), { passive: false });
 }

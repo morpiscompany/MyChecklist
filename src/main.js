@@ -1107,6 +1107,18 @@ const nameInput = document.querySelector('#listName');
 const confirmName = document.querySelector('#confirmList');
 let acceptName;
 
+function fitNameDialog() {
+  const viewport = window.visualViewport;
+  if (!viewport || modal.hidden) return;
+  modal.style.setProperty('--name-dialog-top', viewport.offsetTop + 'px');
+  modal.style.setProperty('--name-dialog-height', viewport.height + 'px');
+  modal.classList.toggle('keyboard-inset', window.innerHeight - viewport.height > 120);
+}
+
+window.visualViewport?.addEventListener('resize', fitNameDialog);
+window.visualViewport?.addEventListener('scroll', fitNameDialog);
+
+
 function openNameDialog({ label, heading, button, example, value = '', accept }) {
   acceptName = accept;
   modal.querySelector('.modal-kicker').textContent = label;
@@ -1115,6 +1127,7 @@ function openNameDialog({ label, heading, button, example, value = '', accept })
   nameInput.placeholder = example;
   nameInput.value = value;
   modal.hidden = false;
+  fitNameDialog();
   nameInput.focus();
   nameInput.select();
 }
