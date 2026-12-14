@@ -291,13 +291,17 @@ function itemProgress(item) {
 function draw(n,parent,depth,list){const wrap=document.createElement('div');wrap.className='node-wrap';wrap.dataset.itemId=n.id;if(visible(n)){const progress=itemProgress(n);const row=document.createElement('div');row.dataset.itemId=n.id;row.className='row'+(n.children.length&&!collapsed.has(n.id)?' expanded':'');row.innerHTML=`<span class="indent" style="--indent:${depth*22}px"></span><button class="twisty" aria-label="Expandir ou recolher">${n.children.length?'<svg viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"/></svg>':''}</button><button class="check ${n.done?'done':''}" aria-label="Concluir item" aria-pressed="${n.done}"><svg viewBox="0 0 24 24" aria-hidden="true"><path pathLength="1" d="M4 12l5 5 11-11"/></svg></button><span class="item-copy"><span class="label ${n.done?'done':''}"><span>${esc(n.title)}</span></span>${progress ? `<small class="meta item-progress">${progress}</small>` : ''}</span>${n.reminder ? '<button type="button" class="reminder-bell" title="Editar lembrete" aria-label="Editar lembrete"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9m-8 12a2 2 0 0 0 4 0"/></svg></button>' : ''}<button class="rowmenu">⋯</button>`;row.querySelector('.twisty').onclick=e=>{e.stopPropagation();toggleTreeNode(n,row)};
 if (n.children.length) {
   row.classList.add('row-expandable');
-  row.addEventListener('click', event => {
-    if (!event.target.closest('button')) toggleTreeNode(n, row);
-  });
+} else {
+  row.classList.add('row-checkable');
 }
+row.addEventListener('click', event => {
+  if (event.target.closest('button')) return;
+  if (n.children.length) toggleTreeNode(n, row);
+  else toggleCheck();
+});
 const bell = row.querySelector('.reminder-bell');
 if (bell) bell.onclick = () => openReminder(n);
-row.querySelector('.check').onclick=()=>{
+const toggleCheck = () => {
   const done = !n.done;
   const now = Date.now();
   const stack = [n];
@@ -315,7 +319,8 @@ row.querySelector('.check').onclick=()=>{
   for (const item of completed) {
     document.querySelector('[data-item-id="' + CSS.escape(item.id) + '"] > .row')?.classList.add('just-completed');
   }
-};row.querySelector('.rowmenu').onclick=e=>{e.stopPropagation();menu(n,list,e.currentTarget)};bindItemLongPress(row,()=>{const button=row.querySelector('.rowmenu');menu(n,list,button);const openedMenu=document.querySelector('.context-menu');return ()=>openedMenu?.remove()},pointer=>startItemDrag(n,list,row,pointer),true);wrap.append(row)}if(n.children.length){const group=document.createElement('div');group.className='children-group';n.children.forEach(c=>draw(c,group,depth+1,list));const closed=collapsed.has(n.id)&&!(query&&group.querySelector('.row'));group.classList.toggle('collapsed',closed);group.inert=closed;wrap.querySelector(':scope > .row')?.classList.toggle('expanded',!closed);wrap.append(group)}parent.append(wrap)}
+}
+row.querySelector('.check').onclick = toggleCheck;row.querySelector('.rowmenu').onclick=e=>{e.stopPropagation();menu(n,list,e.currentTarget)};bindItemLongPress(row,()=>{const button=row.querySelector('.rowmenu');menu(n,list,button);const openedMenu=document.querySelector('.context-menu');return ()=>openedMenu?.remove()},pointer=>startItemDrag(n,list,row,pointer),true);wrap.append(row)}if(n.children.length){const group=document.createElement('div');group.className='children-group';n.children.forEach(c=>draw(c,group,depth+1,list));const closed=collapsed.has(n.id)&&!(query&&group.querySelector('.row'));group.classList.toggle('collapsed',closed);group.inert=closed;wrap.querySelector(':scope > .row')?.classList.toggle('expanded',!closed);wrap.append(group)}parent.append(wrap)}
 const deleteDialog = document.querySelector('#deleteItemDialog');
 const undoNotice = document.querySelector('#deleteUndo');
 let undoTimer;
