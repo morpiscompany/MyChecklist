@@ -257,6 +257,7 @@ const updateListToggle = opening => {
   toggle.setAttribute('aria-label', (opening ? 'Recolher lista: ' : 'Expandir lista: ') + list.name);
 };
 list.items.forEach(n => draw(n, tree, 0, list));
+if (query && !tree.querySelector('.row')) return;
 const listCollapsed = collapsedLists.has(list.id) && !(query && tree.querySelector('.row'));
 updateListToggle(!listCollapsed);
 group.classList.toggle('collapsed', listCollapsed);
@@ -272,7 +273,7 @@ const toggleList = () => {
 };
 toggle.onclick = toggleList;
 const header = box.querySelector('.listhead');
-bindItemLongPress(header, pointer => openListMenu(list, header, pointer), () => startListDrag(list, box), false, true);
+bindItemLongPress(header, pointer => openListMenu(list, header, pointer), query ? undefined : () => startListDrag(list, box), false, true);
 box.addEventListener('click', event => {
   if (event.target.closest('button, .listname, .list-content')) return;
   const onCardBorder = event.target === box;
@@ -284,11 +285,17 @@ if (!tree.querySelector('.row')) {
   const message = document.createElement('div');
   message.className = 'empty';
   if (!total) message.append('Esta lista ainda está vazia.', document.createElement('br'), 'Toque em + para adicionar o primeiro item.');
-  else if (query.trim()) message.textContent = 'Nenhum item encontrado para esta busca.';
   else if (filter === 'done') message.textContent = 'Nenhum item concluído ainda.';
   else if (filter === 'open') message.textContent = 'Nenhum item pendente.';
   tree.append(message);
-};el.append(box)});save()}
+};el.append(box)});
+if (query && !el.childElementCount) {
+  const message = document.createElement('div');
+  message.className = 'empty';
+  message.textContent = 'Nenhum item encontrado para esta busca.';
+  el.append(message);
+}
+save()}
 const collapsedLists = new Set(Array.isArray(savedDisclosure.lists) ? savedDisclosure.lists : []);
 const treeHeightAnimations = new WeakMap();
 
@@ -332,7 +339,10 @@ function itemProgress(item) {
   if (!children.length) return '';
   return `${count(children, true, true)} de ${count(children, false, true)} concluídos`;
 }
-function draw(n,parent,depth,list){const wrap=document.createElement('div');wrap.className='node-wrap';wrap.dataset.itemId=n.id;if(visible(n)){const progress=itemProgress(n);const row=document.createElement('div');row.dataset.itemId=n.id;row.className='row'+(n.children.length&&!collapsed.has(n.id)?' expanded':'');row.innerHTML=`<span class="indent" style="--indent:${depth*22}px"></span><button class="twisty" aria-label="Expandir ou recolher">${n.children.length?'<svg viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"/></svg>':''}</button><button class="check ${n.done?'done':''}" aria-label="Concluir item" aria-pressed="${n.done}"><svg viewBox="0 0 24 24" aria-hidden="true"><path pathLength="1" d="M4 12l5 5 11-11"/></svg></button><span class="item-copy"><span class="label ${n.done?'done':''}"><span>${esc(n.title)}</span></span>${progress ? `<small class="meta item-progress">${progress}</small>` : ''}</span>${itemIndicators(n)}<button class="rowmenu">⋯</button>`;row.querySelector('.twisty').onclick=e=>{e.stopPropagation();toggleTreeNode(n,row)};
+function searchPath(path) {
+  return query ? `<small class="meta item-progress">${esc(path)}</small>` : '';
+}
+function draw(n,parent,depth,list,path=list.name){const wrap=document.createElement('div');wrap.className='node-wrap';wrap.dataset.itemId=n.id;if(visible(n)){const progress=itemProgress(n);const row=document.createElement('div');row.dataset.itemId=n.id;row.className='row'+(n.children.length&&!collapsed.has(n.id)?' expanded':'');row.innerHTML=`<span class="indent" style="--indent:${depth*22}px"></span><button class="twisty" aria-label="Expandir ou recolher">${n.children.length?'<svg viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"/></svg>':''}</button><button class="check ${n.done?'done':''}" aria-label="Concluir item" aria-pressed="${n.done}"><svg viewBox="0 0 24 24" aria-hidden="true"><path pathLength="1" d="M4 12l5 5 11-11"/></svg></button><span class="item-copy"><span class="label ${n.done?'done':''}"><span>${esc(n.title)}</span></span>${searchPath(path)}${progress ? `<small class="meta item-progress">${progress}</small>` : ''}</span>${itemIndicators(n)}<button class="rowmenu">⋯</button>`;row.querySelector('.twisty').onclick=e=>{e.stopPropagation();toggleTreeNode(n,row)};
 if (n.children.length) {
   row.classList.add('row-expandable');
 } else {
@@ -366,7 +376,7 @@ const toggleCheck = () => {
     document.querySelector('[data-item-id="' + CSS.escape(item.id) + '"] > .row')?.classList.add('just-completed');
   }
 }
-row.querySelector('.check').onclick = toggleCheck;row.querySelector('.rowmenu').onclick=e=>{e.stopPropagation();menu(n,list,e.currentTarget)};bindItemLongPress(row,()=>{const button=row.querySelector('.rowmenu');menu(n,list,button);const openedMenu=document.querySelector('.context-menu');return ()=>openedMenu?.remove()},pointer=>startItemDrag(n,list,row,pointer),true);wrap.append(row)}if(n.children.length){const group=document.createElement('div');group.className='children-group';n.children.forEach(c=>draw(c,group,depth+1,list));const closed=collapsed.has(n.id)&&!(query&&group.querySelector('.row'));group.classList.toggle('collapsed',closed);group.inert=closed;wrap.querySelector(':scope > .row')?.classList.toggle('expanded',!closed);wrap.append(group)}parent.append(wrap)}
+row.querySelector('.check').onclick = toggleCheck;row.querySelector('.rowmenu').onclick=e=>{e.stopPropagation();menu(n,list,e.currentTarget)};bindItemLongPress(row,()=>{const button=row.querySelector('.rowmenu');menu(n,list,button);const openedMenu=document.querySelector('.context-menu');return ()=>openedMenu?.remove()},pointer=>startItemDrag(n,list,row,pointer),true);wrap.append(row)}if(n.children.length){const group=document.createElement('div');group.className='children-group';n.children.forEach(c=>draw(c,group,depth+1,list,query ? path + ' › ' + n.title : path));const closed=collapsed.has(n.id)&&!(query&&group.querySelector('.row'));group.classList.toggle('collapsed',closed);group.inert=closed;wrap.querySelector(':scope > .row')?.classList.toggle('expanded',!closed);wrap.append(group)}parent.append(wrap)}
 const deleteDialog = document.querySelector('#deleteItemDialog');
 const undoNotice = document.querySelector('#deleteUndo');
 let undoTimer;
@@ -964,7 +974,7 @@ function bindItemTouchDrag(row, openMenu, startDrag) {
       if (distance > 8) reset();
       return;
     }
-    if (!gesture.drag && distance <= menuDismissDistance) return;
+    if (!startDrag || (!gesture.drag && distance <= menuDismissDistance)) return;
     if (event.cancelable) event.preventDefault();
     if (!event.defaultPrevented) {
       gesture.closeMenu?.();
