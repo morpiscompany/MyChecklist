@@ -283,7 +283,7 @@ box.addEventListener('click', event => {
 if (!tree.querySelector('.row')) {
   const message = document.createElement('div');
   message.className = 'empty';
-  if (!total) message.textContent = 'Esta lista ainda está vazia. Toque em + para adicionar o primeiro item.';
+  if (!total) message.append('Esta lista ainda está vazia.', document.createElement('br'), 'Toque em + para adicionar o primeiro item.');
   else if (query.trim()) message.textContent = 'Nenhum item encontrado para esta busca.';
   else if (filter === 'done') message.textContent = 'Nenhum item concluído ainda.';
   else if (filter === 'open') message.textContent = 'Nenhum item pendente.';
