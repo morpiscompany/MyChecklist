@@ -577,6 +577,7 @@ const menuIconPaths = {
   "copy": "<rect width=\"14\" height=\"14\" x=\"8\" y=\"8\" rx=\"2\" ry=\"2\" /><path d=\"M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2\" />"
 };
 const menuIcons = {
+  batch: 'list-plus',
   clear: 'clear-checks',
   "rename": "pencil",
   "add": "plus",
@@ -608,6 +609,7 @@ function openListMenu(list, header, pointer) {
   menu.innerHTML = [
     menuAction('rename', 'Renomear'),
     menuAction('add', 'Adicionar Item'),
+    menuAction('batch', 'Adicionar Vários Itens'),
     menuAction('share', 'Compartilhar Lista'),
     listItems(list).some(item => item.done) ? menuAction('clear', 'Desmarcar Todos') : '',
     menuAction('delete', 'Excluir Lista', true),
@@ -636,6 +638,7 @@ function openListMenu(list, header, pointer) {
     close();
     if (action === 'rename') header.querySelector('.listname').click();
     if (action === 'add') requestItemName(list);
+    if (action === 'batch') requestItemName(list, null, true);
     if (action === 'share') shareList(list);
     if (action === 'clear') clearListChecks(list);
     if (action === 'delete') {
@@ -1125,6 +1128,7 @@ function menu(n,list,anchor){
   m.className='context-menu';m.innerHTML = [
     menuAction('edit', 'Editar'),
     menuAction('sub', 'Adicionar Subitem'),
+    menuAction('batch', 'Adicionar Vários Subitens'),
     menuAction('comment', 'Comentário'),
     menuAction('reminder', 'Lembrar-me'),
     menuAction('dup', 'Duplicar'),
@@ -1143,11 +1147,16 @@ function menu(n,list,anchor){
     },
   });
   return;
-} else if(act==='sub'){m.remove();requestItemName(list,n);return}else if(act==='comment'){m.remove();openComment(n);return}else if(act==='reminder'){m.remove();openReminder(n);return}else if(act==='dup'){list.items.push(duplicateItem(n))}else if(act==='del'){m.remove();deleteItem(n,list,anchor);return}m.remove();render()};setTimeout(()=>{const close=e=>{if(!m.contains(e.target)){m.remove();document.removeEventListener('click',close)}};document.addEventListener('click',close);document.addEventListener('keydown',e=>{if(e.key==='Escape')m.remove()},{once:true})},0)}
+} else if(act==='sub'){m.remove();requestItemName(list,n);return}else if(act==='batch'){m.remove();requestItemName(list,n,true);return}else if(act==='comment'){m.remove();openComment(n);return}else if(act==='reminder'){m.remove();openReminder(n);return}else if(act==='dup'){list.items.push(duplicateItem(n))}else if(act==='del'){m.remove();deleteItem(n,list,anchor);return}m.remove();render()};setTimeout(()=>{const close=e=>{if(!m.contains(e.target)){m.remove();document.removeEventListener('click',close)}};document.addEventListener('click',close);document.addEventListener('keydown',e=>{if(e.key==='Escape')m.remove()},{once:true})},0)}
 const modal = document.querySelector('#listModal');
 const nameInput = document.querySelector('#listName');
 const confirmName = document.querySelector('#confirmList');
+const batchInput = document.querySelector('#batchItemNames');
 let acceptName;
+
+function parseItemLines(text) {
+  return text.split(/\r\n|[\r\n]/).map(line => line.trim()).filter(Boolean);
+}
 
 function fitNameDialog() {
   const viewport = window.visualViewport;
@@ -1161,17 +1170,23 @@ window.visualViewport?.addEventListener('resize', fitNameDialog);
 window.visualViewport?.addEventListener('scroll', fitNameDialog);
 
 
-function openNameDialog({ label, heading, button, example, value = '', accept }) {
+function openNameDialog({ label, heading, button, example, value = '', accept, batch = false }) {
   acceptName = accept;
   modal.querySelector('.modal-kicker').textContent = label;
   modal.querySelector('h2').textContent = heading;
   confirmName.textContent = button;
   nameInput.placeholder = example;
   nameInput.value = value;
+  nameInput.hidden = batch;
+  batchInput.hidden = !batch;
+  batchInput.value = '';
   modal.hidden = false;
   fitNameDialog();
-  nameInput.focus();
-  nameInput.select();
+  if (batch) batchInput.focus();
+  else {
+    nameInput.focus();
+    nameInput.select();
+  }
 }
 
 function closeNameDialog() {
@@ -1179,14 +1194,16 @@ function closeNameDialog() {
   acceptName = undefined;
 }
 
-function requestItemName(list, parent) {
+function requestItemName(list, parent, batch = false) {
   openNameDialog({
-    label: parent ? 'Novo subitem' : 'Novo item',
-    heading: parent ? 'Como você quer chamar este subitem?' : 'Como você quer chamar este item?',
-    button: parent ? 'Criar Subitem' : 'Criar Item',
+    batch,
+    label: batch ? (parent ? 'Novos subitens' : 'Novos itens') : (parent ? 'Novo subitem' : 'Novo item'),
+    heading: batch ? 'Cole ou digite um por linha' : (parent ? 'Como você quer chamar este subitem?' : 'Como você quer chamar este item?'),
+    button: batch ? (parent ? 'Criar Subitens' : 'Criar Itens') : (parent ? 'Criar Subitem' : 'Criar Item'),
     example: parent ? 'Ex.: Maçã' : 'Ex.: Comprar frutas',
     accept(name) {
-      const item = addItem(parent ? parent.children : list.items, name);
+      const siblings = parent ? parent.children : list.items;
+      const items = (batch ? name : [name]).map(title => addItem(siblings, title));
       render();
       if (parent && collapsed.has(parent.id)) {
         const row = document.querySelector('[data-item-id="' + CSS.escape(parent.id) + '"] > .row');
@@ -1194,7 +1211,7 @@ function requestItemName(list, parent) {
       } else if (collapsedLists.has(list.id)) {
         document.querySelector('[data-list="' + CSS.escape(list.id) + '"]').closest('.list').querySelector('.list-toggle').click();
       } else {
-        animateNewItem(item);
+        if (items.length === 1) animateNewItem(items[0]);
       }
     },
   });
@@ -1233,6 +1250,17 @@ modal.addEventListener('click', event => {
 });
 document.querySelector('#cancelList').onclick = closeNameDialog;
 confirmName.onclick = () => {
+  if (!batchInput.hidden) {
+    const names = parseItemLines(batchInput.value);
+    if (!names.length) {
+      batchInput.focus();
+      return;
+    }
+    const accept = acceptName;
+    closeNameDialog();
+    accept?.(names);
+    return;
+  }
   const name = nameInput.value.trim().replace(/^\p{L}/u, letter => letter.toLocaleUpperCase('pt-BR'));
   if (!name) {
     nameInput.focus();
