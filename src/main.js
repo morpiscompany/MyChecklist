@@ -272,21 +272,47 @@ function matchesWord(term, word) {
 }
 
 let searchTerms = [];
-function matchesSearch(title) {
-  if (!query) return true;
-  const normalized = normalizeSearch(title);
-  if (normalized.includes(query)) return true;
-  const words = normalized.match(/[\p{L}\p{N}]+/gu) ?? [];
-  return searchTerms.length > 0 && searchTerms.every(term => words.some(word => matchesWord(term, word)));
+const searchTitles = new WeakMap();
+
+function matchesSearch(item) {
+  let indexed = searchTitles.get(item);
+  if (indexed?.title !== item.title) {
+    const normalized = normalizeSearch(item.title);
+    indexed = { title: item.title, normalized, words: normalized.match(/[\p{L}\p{N}]+/gu) ?? [] };
+    searchTitles.set(item, indexed);
+  }
+  return indexed.normalized.includes(query) ||
+    (searchTerms.length > 0 && searchTerms.every(term => indexed.words.some(word => matchesWord(term, word))));
 }
 
-function visible(n){return matchesSearch(n.title)&&(filter==='all'||filter==='done'&&n.done||filter==='open'&&!n.done)}function render(){refreshReminders();const el=document.querySelector('#lists');el.innerHTML='';state.lists.forEach(list=>{const total=count(list.items,false,true),done=count(list.items,true,true),box=document.createElement('article');box.className='list';box.innerHTML=`<div class="listhead"><div class="list-heading"><button type="button" class="twisty list-toggle"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></button><div><div class="listname">${esc(list.name)}</div><div class="meta">${done} de ${total} concluídos${list.recurrence && list.recurrence !== 'Permanente' ? ' · ' + esc(list.recurrence) : ''}</div><div class="progress"><i style="width:${total?done/total*100:0}%"></i></div></div></div><button class="iconbtn" data-list="${list.id}" aria-label="Adicionar afazer"><svg viewBox="0 0 24 24"><path d="M5 12h14"/><path d="M12 5v14"/></svg></button></div><div class="children-group list-content"><div class="tree"></div></div>`;const tree=box.querySelector('.tree');const group=box.querySelector('.list-content');const toggle=box.querySelector('.list-toggle');
+function visible(item) {
+  return (filter === 'all' || (filter === 'done' ? item.done : !item.done)) &&
+    (!query || matchesSearch(item));
+}
+
+function collectSearchResults(items) {
+  const results = new Map();
+  function visit(item) {
+    const match = visible(item);
+    let keep = match;
+    for (const child of item.children) {
+      if (visit(child)) keep = true;
+    }
+    if (keep) results.set(item, match);
+    return keep;
+  }
+  items.forEach(visit);
+  return results;
+}
+
+function render(persist = true){const remindersChanged=refreshReminders();const el=document.querySelector('#lists');el.innerHTML='';state.lists.forEach(list=>{const results = query ? collectSearchResults(list.items) : null;
+if (results?.size === 0) return;
+const total=count(list.items,false,true),done=count(list.items,true,true),box=document.createElement('article');box.className='list';box.innerHTML=`<div class="listhead"><div class="list-heading"><button type="button" class="twisty list-toggle"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></button><div><div class="listname">${esc(list.name)}</div><div class="meta">${done} de ${total} concluídos${list.recurrence && list.recurrence !== 'Permanente' ? ' · ' + esc(list.recurrence) : ''}</div><div class="progress"><i style="width:${total?done/total*100:0}%"></i></div></div></div><button class="iconbtn" data-list="${list.id}" aria-label="Adicionar afazer"><svg viewBox="0 0 24 24"><path d="M5 12h14"/><path d="M12 5v14"/></svg></button></div><div class="children-group list-content"><div class="tree"></div></div>`;const tree=box.querySelector('.tree');const group=box.querySelector('.list-content');const toggle=box.querySelector('.list-toggle');
 const updateListToggle = opening => {
   toggle.setAttribute('aria-expanded', String(opening));
   toggle.setAttribute('aria-label', (opening ? 'Recolher lista: ' : 'Expandir lista: ') + list.name);
 };
-list.items.forEach(n => draw(n, tree, 0, list));
-if (query && !tree.querySelector('.row')) return;
+list.items.forEach(n => draw(n, tree, 0, list, list.name, results));
 const listCollapsed = collapsedLists.has(list.id) && !(query && tree.querySelector('.row'));
 updateListToggle(!listCollapsed);
 group.classList.toggle('collapsed', listCollapsed);
@@ -324,7 +350,7 @@ if (query && !el.childElementCount) {
   message.textContent = 'Nenhum item encontrado para esta busca.';
   el.append(message);
 }
-save()}
+if (persist || remindersChanged) save()}
 const collapsedLists = new Set(Array.isArray(savedDisclosure.lists) ? savedDisclosure.lists : []);
 const treeHeightAnimations = new WeakMap();
 
@@ -371,7 +397,7 @@ function itemProgress(item) {
 function searchPath(path) {
   return query ? `<small class="meta item-progress">${esc(path)}</small>` : '';
 }
-function draw(n,parent,depth,list,path=list.name){const wrap=document.createElement('div');wrap.className='node-wrap';wrap.dataset.itemId=n.id;if(visible(n)){const progress=itemProgress(n);const row=document.createElement('div');row.dataset.itemId=n.id;row.className='row'+(n.children.length&&!collapsed.has(n.id)?' expanded':'');row.innerHTML=`<span class="indent" style="--indent:${depth*22}px"></span><button class="twisty" aria-label="Expandir ou recolher">${n.children.length?'<svg viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"/></svg>':''}</button><button class="check ${n.done?'done':''}" aria-label="Concluir item" aria-pressed="${n.done}"><svg viewBox="0 0 24 24" aria-hidden="true"><path pathLength="1" d="M4 12l5 5 11-11"/></svg></button><span class="item-copy"><span class="label ${n.done?'done':''}"><span>${esc(n.title)}</span></span>${searchPath(path)}${progress ? `<small class="meta item-progress">${progress}</small>` : ''}</span>${itemIndicators(n)}<button class="rowmenu">⋯</button>`;row.querySelector('.twisty').onclick=e=>{e.stopPropagation();toggleTreeNode(n,row)};
+function draw(n,parent,depth,list,path,results){if(results&&!results.has(n))return;const wrap=document.createElement('div');wrap.className='node-wrap';wrap.dataset.itemId=n.id;if(results ? results.get(n) : visible(n)){const progress=itemProgress(n);const row=document.createElement('div');row.dataset.itemId=n.id;row.className='row'+(n.children.length&&!collapsed.has(n.id)?' expanded':'');row.innerHTML=`<span class="indent" style="--indent:${depth*22}px"></span><button class="twisty" aria-label="Expandir ou recolher">${n.children.length?'<svg viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"/></svg>':''}</button><button class="check ${n.done?'done':''}" aria-label="Concluir item" aria-pressed="${n.done}"><svg viewBox="0 0 24 24" aria-hidden="true"><path pathLength="1" d="M4 12l5 5 11-11"/></svg></button><span class="item-copy"><span class="label ${n.done?'done':''}"><span>${esc(n.title)}</span></span>${searchPath(path)}${progress ? `<small class="meta item-progress">${progress}</small>` : ''}</span>${itemIndicators(n)}<button class="rowmenu">⋯</button>`;row.querySelector('.twisty').onclick=e=>{e.stopPropagation();toggleTreeNode(n,row)};
 if (n.children.length) {
   row.classList.add('row-expandable');
 } else {
@@ -405,7 +431,7 @@ const toggleCheck = () => {
     document.querySelector('[data-item-id="' + CSS.escape(item.id) + '"] > .row')?.classList.add('just-completed');
   }
 }
-row.querySelector('.check').onclick = toggleCheck;row.querySelector('.rowmenu').onclick=e=>{e.stopPropagation();menu(n,list,e.currentTarget)};bindItemLongPress(row,()=>{const button=row.querySelector('.rowmenu');menu(n,list,button);const openedMenu=document.querySelector('.context-menu');return ()=>openedMenu?.remove()},pointer=>startItemDrag(n,list,row,pointer),true);wrap.append(row)}if(n.children.length){const group=document.createElement('div');group.className='children-group';n.children.forEach(c=>draw(c,group,depth+1,list,query ? path + ' › ' + n.title : path));const closed=collapsed.has(n.id)&&!(query&&group.querySelector('.row'));group.classList.toggle('collapsed',closed);group.inert=closed;wrap.querySelector(':scope > .row')?.classList.toggle('expanded',!closed);wrap.append(group)}parent.append(wrap)}
+row.querySelector('.check').onclick = toggleCheck;row.querySelector('.rowmenu').onclick=e=>{e.stopPropagation();menu(n,list,e.currentTarget)};bindItemLongPress(row,()=>{const button=row.querySelector('.rowmenu');menu(n,list,button);const openedMenu=document.querySelector('.context-menu');return ()=>openedMenu?.remove()},pointer=>startItemDrag(n,list,row,pointer),true);wrap.append(row)}if(n.children.length){const group=document.createElement('div');group.className='children-group';n.children.forEach(c=>draw(c,group,depth+1,list,query ? path + ' › ' + n.title : path,results));const closed=collapsed.has(n.id)&&!(query&&group.querySelector('.row'));group.classList.toggle('collapsed',closed);group.inert=closed;wrap.querySelector(':scope > .row')?.classList.toggle('expanded',!closed);wrap.append(group)}parent.append(wrap)}
 const deleteDialog = document.querySelector('#deleteItemDialog');
 const undoNotice = document.querySelector('#deleteUndo');
 let undoTimer;
@@ -1319,7 +1345,7 @@ modal.addEventListener('keydown', event => {
   if (event.key === 'Escape') closeNameDialog();
   if (event.key === 'Enter' && event.target === nameInput) confirmName.click();
 });
-document.querySelector('#theme').onclick=()=>{document.body.classList.toggle('dark');localStorage.setItem('my-checklist-theme',document.body.classList.contains('dark')?'dark':'light');document.querySelector('#theme').innerHTML='';document.querySelector('#theme').innerHTML=document.body.classList.contains('dark')?'<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M4.93 4.93l1.41 1.41m11.32 11.32 1.41 1.41M2 12h2m16 0h2M4.93 19.07l1.41-1.41m11.32-11.32 1.41-1.41"/></svg>':'<svg viewBox="0 0 24 24"><path d="M21 12.8A8.5 8.5 0 1 1 11.2 3 6.7 6.7 0 0 0 21 12.8z"/></svg>'};if(localStorage.getItem('my-checklist-theme')==='dark')document.body.classList.add('dark');document.querySelector('#lists').addEventListener('click',e=>{const b=e.target.closest('[data-list]');if(!b)return;const list=state.lists.find(x=>x.id===b.dataset.list);if(list)requestItemName(list)});document.querySelector('#search').oninput=e=>{query=normalizeSearch(e.target.value);searchTerms=query.match(/[\p{L}\p{N}]+/gu)??[];render()};document.querySelectorAll('.filter').forEach(b=>b.onclick=()=>{filter=b.dataset.filter;document.querySelectorAll('.filter').forEach(x=>{x.classList.toggle('active',x===b);x.setAttribute('aria-pressed',String(x===b))});render()});document.querySelector('#backup').onclick=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(state)],{type:'application/json'}));a.download='my-checklist-backup.json';a.click()};document.querySelector('#restore').onclick=()=>document.querySelector('#file').click();document.querySelector('#file').onchange=e=>{const r=new FileReader();r.onload=()=>{state=JSON.parse(r.result);repairItemIds();render()};r.readAsText(e.target.files[0])};function count(nodes, done = false, leavesOnly = false) {
+document.querySelector('#theme').onclick=()=>{document.body.classList.toggle('dark');localStorage.setItem('my-checklist-theme',document.body.classList.contains('dark')?'dark':'light');document.querySelector('#theme').innerHTML='';document.querySelector('#theme').innerHTML=document.body.classList.contains('dark')?'<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M4.93 4.93l1.41 1.41m11.32 11.32 1.41 1.41M2 12h2m16 0h2M4.93 19.07l1.41-1.41m11.32-11.32 1.41-1.41"/></svg>':'<svg viewBox="0 0 24 24"><path d="M21 12.8A8.5 8.5 0 1 1 11.2 3 6.7 6.7 0 0 0 21 12.8z"/></svg>'};if(localStorage.getItem('my-checklist-theme')==='dark')document.body.classList.add('dark');document.querySelector('#lists').addEventListener('click',e=>{const b=e.target.closest('[data-list]');if(!b)return;const list=state.lists.find(x=>x.id===b.dataset.list);if(list)requestItemName(list)});document.querySelector('#search').oninput=e=>{query=normalizeSearch(e.target.value);searchTerms=query.match(/[\p{L}\p{N}]+/gu)??[];render(false)};document.querySelectorAll('.filter').forEach(b=>b.onclick=()=>{filter=b.dataset.filter;document.querySelectorAll('.filter').forEach(x=>{x.classList.toggle('active',x===b);x.setAttribute('aria-pressed',String(x===b))});render()});document.querySelector('#backup').onclick=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(state)],{type:'application/json'}));a.download='my-checklist-backup.json';a.click()};document.querySelector('#restore').onclick=()=>document.querySelector('#file').click();document.querySelector('#file').onchange=e=>{const r=new FileReader();r.onload=()=>{state=JSON.parse(r.result);repairItemIds();render()};r.readAsText(e.target.files[0])};function count(nodes, done = false, leavesOnly = false) {
   return nodes.reduce((total, node) => {
     const ownCount = (!leavesOnly || !node.children.length) && (!done || node.done) ? 1 : 0;
     return total + ownCount + count(node.children, done, leavesOnly);
