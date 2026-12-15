@@ -1013,6 +1013,18 @@ function startItemDrag(item, list, row, pointer) {
   };
 }
 
+function findListInsertIndex(length, draggedIndex, precedes) {
+  let low = 0;
+  let high = length - 1;
+  while (low < high) {
+    const mid = Math.floor((low + high) / 2);
+    const index = mid < draggedIndex ? mid : mid + 1;
+    if (precedes(index)) high = mid;
+    else low = mid + 1;
+  }
+  return low < draggedIndex ? low : low + 1;
+}
+
 function startListDrag(list, card) {
   const container = card.parentElement;
   let pointerY;
@@ -1022,30 +1034,47 @@ function startListDrag(list, card) {
   const slideAnimations = new WeakMap();
   const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
+  const cards = container.children;
+  let draggedIndex = Array.prototype.indexOf.call(cards, card);
+
   function placeCard() {
-    const cards = [...container.children];
-    const next = cards.find(other => {
-      if (other === card) return false;
-      const bounds = other.getBoundingClientRect();
-      const transform = slideAnimations.has(other) ? getComputedStyle(other).transform : 'none';
-      const animatedOffset = transform === 'none' ? 0 : new DOMMatrixReadOnly(transform).m42;
-      return pointerY < bounds.top - animatedOffset + bounds.height / 2;
-    }) ?? null;
-    if (card.nextElementSibling === next) return;
+    const localY = pointerY - container.getBoundingClientRect().top;
+    const nextIndex = findListInsertIndex(cards.length, draggedIndex, index => {
+      const other = cards[index];
+      return localY < other.offsetTop + other.offsetHeight / 2;
+    });
+    const finalIndex = nextIndex > draggedIndex ? nextIndex - 1 : nextIndex;
+    if (finalIndex === draggedIndex) return;
 
-    const previousTops = reduceMotion ? [] : cards.map(other => other.getBoundingClientRect().top);
-    container.insertBefore(card, next);
-    if (reduceMotion) return;
+    // Only the dragged card and the cards it crosses can change position.
+    const affected = [];
+    if (!reduceMotion) {
+      const first = Math.min(draggedIndex, finalIndex);
+      const last = Math.max(draggedIndex, finalIndex);
+      for (let i = first; i <= last; i++) {
+        const other = cards[i];
+        affected.push([other, other.getBoundingClientRect().top]);
+      }
+      for (const [other] of affected) {
+        slideAnimations.get(other)?.cancel();
+        slideAnimations.delete(other);
+      }
+    }
 
-    for (const other of cards) slideAnimations.get(other)?.cancel();
-    const offsets = cards.map((other, index) => previousTops[index] - other.getBoundingClientRect().top);
-    cards.forEach((other, index) => {
+    container.insertBefore(card, cards[nextIndex] ?? null);
+    draggedIndex = finalIndex;
+    const offsets = affected.map(([other, top]) => top - other.getBoundingClientRect().top);
+    affected.forEach(([other], index) => {
       const offset = offsets[index];
       if (!offset) return;
-      slideAnimations.set(other, other.animate(
+      const animation = other.animate(
         [{ transform: 'translateY(' + offset + 'px)' }, { transform: 'translateY(0)' }],
         { duration: 220, easing: 'cubic-bezier(.25,1,.5,1)' }
-      ));
+      );
+      slideAnimations.set(other, animation);
+      animation.onfinish = () => {
+        if (slideAnimations.get(other) === animation) slideAnimations.delete(other);
+      };
     });
   }
 
