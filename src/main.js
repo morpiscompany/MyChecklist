@@ -223,9 +223,9 @@ document.addEventListener('visibilitychange', checkReminders);
 window.addEventListener('pageshow', checkReminders);
 setInterval(checkReminders, 15000);
 
-function updateParentCompletion(item, siblings, now) {
+function updateParentCompletion(ancestors, now) {
   const completed = [];
-  for (let parent = parentOf(item.id, siblings); parent; parent = parentOf(parent.id, siblings)) {
+  for (const parent of ancestors) {
     if (parent.children.every(child => child.done)) {
       if (!parent.done) {
         parent.done = true;
@@ -305,7 +305,7 @@ function collectSearchResults(items) {
   return results;
 }
 
-function render(persist = true){const remindersChanged=refreshReminders();const el=document.querySelector('#lists');el.innerHTML='';state.lists.forEach(list=>{const results = query ? collectSearchResults(list.items) : null;
+function renderList(list) {const results = query ? collectSearchResults(list.items) : null;
 if (results?.size === 0) return;
 const total=count(list.items,false,true),done=count(list.items,true,true),box=document.createElement('article');box.className='list';box.innerHTML=`<div class="listhead"><div class="list-heading"><button type="button" class="twisty list-toggle"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></button><div><div class="listname">${esc(list.name)}</div><div class="meta">${done} de ${total} concluídos${list.recurrence && list.recurrence !== 'Permanente' ? ' · ' + esc(list.recurrence) : ''}</div><div class="progress"><i style="width:${total?done/total*100:0}%"></i></div></div></div><button class="iconbtn" data-list="${list.id}" aria-label="Adicionar afazer"><svg viewBox="0 0 24 24"><path d="M5 12h14"/><path d="M12 5v14"/></svg></button></div><div class="children-group list-content"><div class="tree"></div></div>`;const tree=box.querySelector('.tree');const group=box.querySelector('.list-content');const toggle=box.querySelector('.list-toggle');
 const updateListToggle = opening => {
@@ -343,14 +343,30 @@ if (!tree.querySelector('.row')) {
   else if (filter === 'done') message.textContent = 'Nenhum item concluído ainda.';
   else if (filter === 'open') message.textContent = 'Nenhum item pendente.';
   tree.append(message);
-};el.append(box)});
+}
+return box;
+}
+
+function showEmptySearch(el) {
 if (query && !el.childElementCount) {
   const message = document.createElement('div');
   message.className = 'empty';
   message.textContent = 'Nenhum item encontrado para esta busca.';
   el.append(message);
 }
-if (persist || remindersChanged) save()}
+}
+
+function render(persist = true) {
+  const remindersChanged = refreshReminders();
+  const el = document.querySelector('#lists');
+  el.replaceChildren();
+  for (const list of state.lists) {
+    const box = renderList(list);
+    if (box) el.append(box);
+  }
+  showEmptySearch(el);
+  if (persist || remindersChanged) save();
+}
 const collapsedLists = new Set(Array.isArray(savedDisclosure.lists) ? savedDisclosure.lists : []);
 const treeHeightAnimations = new WeakMap();
 
@@ -397,7 +413,17 @@ function itemProgress(item) {
 function searchPath(path) {
   return query ? `<small class="meta item-progress">${esc(path)}</small>` : '';
 }
-function draw(n,parent,depth,list,path,results){if(results&&!results.has(n))return;const wrap=document.createElement('div');wrap.className='node-wrap';wrap.dataset.itemId=n.id;if(results ? results.get(n) : visible(n)){const progress=itemProgress(n);const row=document.createElement('div');row.dataset.itemId=n.id;row.className='row'+(n.children.length&&!collapsed.has(n.id)?' expanded':'');row.innerHTML=`<span class="indent" style="--indent:${depth*22}px"></span><button class="twisty" aria-label="Expandir ou recolher">${n.children.length?'<svg viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"/></svg>':''}</button><button class="check ${n.done?'done':''}" aria-label="Concluir item" aria-pressed="${n.done}"><svg viewBox="0 0 24 24" aria-hidden="true"><path pathLength="1" d="M4 12l5 5 11-11"/></svg></button><span class="item-copy"><span class="label ${n.done?'done':''}"><span>${esc(n.title)}</span></span>${searchPath(path)}${progress ? `<small class="meta item-progress">${progress}</small>` : ''}</span>${itemIndicators(n)}<button class="rowmenu">⋯</button>`;row.querySelector('.twisty').onclick=e=>{e.stopPropagation();toggleTreeNode(n,row)};
+function updateCheckRow(row, item, completed) {
+  const checkbox = row.querySelector('.check');
+  checkbox.classList.toggle('done', item.done);
+  checkbox.setAttribute('aria-pressed', String(item.done));
+  row.querySelector('.label').classList.toggle('done', item.done);
+  const progress = row.querySelector('.item-check-progress');
+  if (progress) progress.textContent = itemProgress(item);
+  row.classList.toggle('just-completed', completed);
+}
+
+function draw(n,parent,depth,list,path,results){if(results&&!results.has(n))return;const wrap=document.createElement('div');wrap.className='node-wrap';wrap.dataset.itemId=n.id;if(results ? results.get(n) : visible(n)){const progress=itemProgress(n);const row=document.createElement('div');row.dataset.itemId=n.id;row.className='row'+(n.children.length&&!collapsed.has(n.id)?' expanded':'');row.innerHTML=`<span class="indent" style="--indent:${depth*22}px"></span><button class="twisty" aria-label="Expandir ou recolher">${n.children.length?'<svg viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"/></svg>':''}</button><button class="check ${n.done?'done':''}" aria-label="Concluir item" aria-pressed="${n.done}"><svg viewBox="0 0 24 24" aria-hidden="true"><path pathLength="1" d="M4 12l5 5 11-11"/></svg></button><span class="item-copy"><span class="label ${n.done?'done':''}"><span>${esc(n.title)}</span></span>${searchPath(path)}${progress ? `<small class="meta item-progress item-check-progress">${progress}</small>` : ''}</span>${itemIndicators(n)}<button class="rowmenu">⋯</button>`;row.querySelector('.twisty').onclick=e=>{e.stopPropagation();toggleTreeNode(n,row)};
 if (n.children.length) {
   row.classList.add('row-expandable');
 } else {
@@ -416,19 +442,48 @@ const toggleCheck = () => {
   const done = !n.done;
   const now = Date.now();
   const stack = [n];
-  const completed = [];
+  const completed = new Set();
+  const affected = [];
   while (stack.length) {
     const item = stack.pop();
-    if (done && !item.done) completed.push(item);
+    affected.push(item);
+    if (done && !item.done) completed.add(item);
     item.done = done;
     delete item.doneFromChildren;
     if (item.reminder && done) item.reminder.checkedAt = now;
     for (const child of item.children) stack.push(child);
   }
-  for (const parent of updateParentCompletion(n, list.items, now)) completed.push(parent);
-  render();
-  for (const item of completed) {
-    document.querySelector('[data-item-id="' + CSS.escape(item.id) + '"] > .row')?.classList.add('just-completed');
+  const ancestors = [];
+  for (let parent = parentOf(n.id, list.items); parent; parent = parentOf(parent.id, list.items)) {
+    ancestors.push(parent);
+  }
+  for (const parent of updateParentCompletion(ancestors, now)) completed.add(parent);
+
+  let box = row.closest('.list');
+  if (refreshReminders()) {
+    render();
+    box = document.querySelector('[data-list="' + CSS.escape(list.id) + '"]')?.closest('.list');
+  } else {
+    if (filter === 'all') {
+      const total = count(list.items, false, true);
+      const checked = count(list.items, true, true);
+      box.querySelector('.list-heading .meta').textContent = checked + ' de ' + total + ' concluídos' +
+        (list.recurrence && list.recurrence !== 'Permanente' ? ' · ' + list.recurrence : '');
+      box.querySelector('.progress i').style.width = (total ? checked / total * 100 : 0) + '%';
+    } else {
+      const container = box.parentElement;
+      const replacement = renderList(list);
+      if (replacement) box.replaceWith(replacement);
+      else box.remove();
+      box = replacement;
+      showEmptySearch(container);
+    }
+    save();
+  }
+  if (!box) return;
+  for (const item of [...affected, ...ancestors]) {
+    const entry = box.querySelector('[data-item-id="' + CSS.escape(item.id) + '"] > .row');
+    if (entry) updateCheckRow(entry, item, item.done && completed.has(item));
   }
 }
 row.querySelector('.check').onclick = toggleCheck;row.querySelector('.rowmenu').onclick=e=>{e.stopPropagation();menu(n,list,e.currentTarget)};bindItemLongPress(row,()=>{const button=row.querySelector('.rowmenu');menu(n,list,button);const openedMenu=document.querySelector('.context-menu');return ()=>openedMenu?.remove()},pointer=>startItemDrag(n,list,row,pointer),true);wrap.append(row)}if(n.children.length){const group=document.createElement('div');group.className='children-group';n.children.forEach(c=>draw(c,group,depth+1,list,query ? path + ' › ' + n.title : path,results));const closed=collapsed.has(n.id)&&!(query&&group.querySelector('.row'));group.classList.toggle('collapsed',closed);group.inert=closed;wrap.querySelector(':scope > .row')?.classList.toggle('expanded',!closed);wrap.append(group)}parent.append(wrap)}
