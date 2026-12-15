@@ -790,6 +790,13 @@ function openListMenu(list, header, pointer) {
   return close;
 }
 
+function dropShiftRange(from, to, length) {
+  if (from === to) return [length, length];
+  const start = Math.min(from ?? length, to ?? length);
+  const end = from === null || to === null ? length : Math.max(from, to);
+  return [start, end];
+}
+
 function startItemDrag(item, list, row, pointer) {
   const bounds = row.getBoundingClientRect();
   const preview = row.cloneNode(true);
@@ -843,34 +850,62 @@ function startItemDrag(item, list, row, pointer) {
     return { entry, left, right, top: top + window.scrollY, height: entry.offsetHeight };
   });
 
+  const rowIndices = new Map(rows.map((entry, index) => [entry, index]));
+  const itemsById = new Map();
+  for (const entry of state.lists) {
+    for (const node of listItems(entry)) itemsById.set(node.id, node);
+  }
+  let slotIndex = null;
+
+  function afterBranch(candidate, index) {
+    const branch = candidate.parentElement;
+    let low = index + 1;
+    let high = rows.length;
+    while (low < high) {
+      const mid = Math.floor((low + high) / 2);
+      if (branch.contains(rows[mid])) low = mid + 1;
+      else high = mid;
+    }
+    return low;
+  }
+
   function updateTarget(candidate, node, nextPosition) {
     if (candidate === targetRow && nextPosition === position) return;
-    const before = reduceMotion ? [] : rows.map(entry => entry.getBoundingClientRect().top);
-    for (const animation of animations.values()) animation.cancel();
-    animations.clear();
+    const samePosition = (nextPosition === 'before' && node === nextSibling) ||
+      (nextPosition === 'after' && node === previousSibling);
+    const insert = !samePosition && (nextPosition === 'before' || nextPosition === 'after');
+    const index = rowIndices.get(candidate);
+    const nextSlotIndex = !insert ? null : nextPosition === 'before' ? index : afterBranch(candidate, index);
+    const [start, end] = dropShiftRange(slotIndex, nextSlotIndex, rows.length);
+    const shifted = [];
+    if (!reduceMotion) {
+      // The slot can shift a row by at most its own height.
+      const top = window.scrollY - bounds.height;
+      const bottom = window.scrollY + window.innerHeight + bounds.height;
+      for (let i = start; i < end; i++) {
+        const zone = hitZones[i];
+        if (zone.top + zone.height < top) continue;
+        if (zone.top > bottom) break;
+        shifted.push([zone.entry, zone.entry.getBoundingClientRect().top]);
+      }
+      for (const [entry] of shifted) {
+        animations.get(entry)?.cancel();
+        animations.delete(entry);
+      }
+    }
 
     targetRow?.classList.remove('drop-child');
     targetRow = candidate;
-    const samePosition = (nextPosition === 'before' && node === nextSibling) ||
-      (nextPosition === 'after' && node === previousSibling);
     destination = samePosition ? undefined : node;
     position = nextPosition;
-    if (samePosition) {
-      slot.remove();
-    } else if (position === 'child') {
-      slot.remove();
-      targetRow.classList.add('drop-child');
-    } else if (position === 'before') {
-      targetRow.parentElement.before(slot);
-    } else if (position === 'after') {
-      targetRow.parentElement.after(slot);
-    } else {
-      slot.remove();
-    }
+    slotIndex = nextSlotIndex;
+    if (nextSlotIndex === null) slot.remove();
+    else if (position === 'before') targetRow.parentElement.before(slot);
+    else targetRow.parentElement.after(slot);
+    if (position === 'child') targetRow.classList.add('drop-child');
 
-    if (reduceMotion) return;
-    const offsets = rows.map((entry, index) => before[index] - entry.getBoundingClientRect().top);
-    rows.forEach((entry, index) => {
+    const offsets = shifted.map(([entry, before]) => before - entry.getBoundingClientRect().top);
+    shifted.forEach(([entry], index) => {
       const y = offsets[index];
       if (Math.abs(y) < .5) return;
       const animation = entry.animate([{ translate: '0 ' + y + 'px' }, { translate: 'none' }],
@@ -895,7 +930,7 @@ function startItemDrag(item, list, row, pointer) {
       );
       const origin = originSlot.getBoundingClientRect();
       const overOrigin = x >= origin.left && x < origin.right && y >= origin.top && y < origin.bottom;
-      const node = zone && find(zone.entry.dataset.itemId);
+      const node = zone && itemsById.get(zone.entry.dataset.itemId);
       if (overOrigin) {
         updateTarget();
       } else if (node) {
@@ -916,7 +951,7 @@ function startItemDrag(item, list, row, pointer) {
     finish(commit) {
       const target = destination;
       const previous = new Map();
-      if (!reduceMotion) {
+      if (commit && target && !reduceMotion) {
         for (const entry of rows) previous.set(entry.dataset.itemId, entry.getBoundingClientRect());
         previous.set(item.id, preview.getBoundingClientRect());
       }
